@@ -1,0 +1,137 @@
+{
+  "verifie_le": "2026-12-19",
+  "mesures": [
+    {
+      "id": "plus-values",
+      "echeance": "2026-01-01",
+      "echeance_texte": "1er janvier 2026",
+      "titre": "Contribution de solidarité de 10 % sur les plus-values financières",
+      "page": "p. 13-14",
+      "statut": "constate",
+      "resume": "Loi adoptée par le Parlement le 3 avril 2026, applicable aux plus-values réalisées depuis le 1er janvier 2026. Les intermédiaires financiers retiennent la taxe à partir du 1er juin 2026.",
+      "sources": [
+        {"titre": "KPMG", "url": "https://kpmg.com/be/fr/insights/my-tax-compass/people-services-insights/la-belgique-adopte-la-taxe-sur-les-plus-values-sur-actifs-financ.html"},
+        {"titre": "SPF Finances", "url": "https://fin.belgium.be/fr/particuliers/declaration-impot/revenus/taxe-plus-values"},
+        {"titre": "Securex", "url": "https://www.securex.be/fr/lex4you/employeur/actualites/nouvel-impot-sur-les-plus-values-a-compter-du-1er-janvier-2026"}
+      ]
+    },
+    {
+      "id": "chomage",
+      "echeance": "2026-01-01",
+      "echeance_texte": "à partir de 2026 (calendrier précisé après l'accord)",
+      "titre": "Limitation des allocations de chômage dans le temps",
+      "page": "p. 16",
+      "statut": "constate",
+      "resume": "Mise en œuvre progressive, par vagues. Une vague d'exclusions a eu lieu le 1er avril 2026, selon BX1. Le calendrier complet s'étend plus loin que 2026.",
+      "sources": [
+        {"titre": "BX1", "url": "https://bx1.be/categories/news/chomage-salaire-minimum-lez-quartier-nord-ce-qui-change-ou-non-le-1er-avril/"},
+        {"titre": "Paris Match", "url": "https://www.parismatch.be/actualites/societe/2026/04/01/salaires-en-hausse-tarifs-sociaux-pour-le-gaz-et-lelectricite-presence-militaire-tout-ce-qui-change-ce-1er-avril-2026-en-belgique-7TE3CD3R4VBZXF6S2LB6KKFHK4/"}
+      ]
+    },
+    {
+      "id": "salaire-minimum-2026",
+      "echeance": "2026-04-01",
+      "echeance_texte": "1er avril 2026",
+      "titre": "Salaire minimum : +35 € bruts",
+      "page": "p. 25",
+      "statut": "constate",
+      "resume": "En vigueur : le revenu minimum garanti passe à 2 189,81 € bruts par mois. Cette étape découle aussi d'un accord interprofessionnel de 2021 ; selon le cabinet de l'Emploi, les employeurs sont compensés intégralement.",
+      "sources": [
+        {"titre": "Securex", "url": "https://www.securex.be/fr/lex4you/employeur/actualites/le-rmmmg-augmente-au-1er-avril-2026"},
+        {"titre": "BX1", "url": "https://bx1.be/?p=764756"}
+      ]
+    },
+    {
+      "id": "periode-essai",
+      "echeance": "2025-12-31",
+      "echeance_texte": "31 décembre 2025 au plus tard",
+      "titre": "Période d'essai réintroduite (préavis d'une semaine pendant six mois)",
+      "page": "p. 19",
+      "statut": "a_verifier",
+      "resume": "",
+      "sources": []
+    },
+    {
+      "id": "droit-de-greve",
+      "echeance": "2025-12-31",
+      "echeance_texte": "31 décembre 2025 au plus tard",
+      "titre": "Clarification du droit de grève",
+      "page": "p. 26",
+      "statut": "a_verifier",
+      "resume": "",
+      "sources": []
+    },
+    {
+      "id": "index",
+      "echeance": "2026-12-31",
+      "echeance_texte": "31 décembre 2026",
+      "titre": "Avis des partenaires sociaux sur le calcul de l'index",
+      "page": "p. 24-25",
+      "statut": "a_verifier",
+      "resume": "",
+      "sources": []
+    },
+    {
+      "id": "retraite-anticipee",
+      "echeance": "2027-01-01",
+      "echeance_texte": "1er janvier 2027",
+      "titre": "Retraite anticipée : 42 ans de carrière, à partir de 60 ans",
+      "page": "p. 53",
+      "statut": "a_verifier",
+      "resume": "",
+      "sources": []
+    },
+    {
+      "id": "taxe-digitale",
+      "echeance": "2027-12-31",
+      "echeance_texte": "2027 au plus tard",
+      "titre": "Taxe digitale",
+      "page": "p. 43",
+      "statut": "a_verifier",
+      "resume": "",
+      "sources": []
+    },
+    {
+      "id": "facturation-temps-reel",
+      "echeance": "2028-12-31",
+      "echeance_texte": "à partir de 2028",
+      "titre": "Facturation en temps réel (lutte contre la fraude)",
+      "page": "p. 48",
+      "statut": "a_verifier",
+      "resume": "",
+      "sources": []
+    },
+    {
+      "id": "salaire-minimum-2028",
+      "echeance": "2028-12-31",
+      "echeance_texte": "2028",
+      "titre": "Salaire minimum : nouvelle étape de hausse",
+      "page": "p. 25",
+      "statut": "a_verifier",
+      "resume": "",
+      "sources": []
+    },
+    {
+      "id": "objectif-emploi",
+      "echeance": "2029-12-31",
+      "echeance_texte": "2029",
+      "titre": "Taux d'emploi de 80 %",
+      "page": "p. 15",
+      "statut": "voir_carte",
+      "ancre": "emploi",
+      "resume": "Suivi par l'indicateur ci-dessus.",
+      "sources": []
+    },
+    {
+      "id": "objectif-deficit",
+      "echeance": "2030-12-31",
+      "echeance_texte": "2030",
+      "titre": "Déficit sous 3 % (entité I)",
+      "page": "p. 9",
+      "statut": "voir_carte",
+      "ancre": "deficit",
+      "resume": "Suivi par l'indicateur ci-dessus, avec un périmètre différent.",
+      "sources": []
+    }
+  ]
+}

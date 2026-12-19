@@ -1,0 +1,98 @@
+{
+  "depuis": 2019,
+  "indicateurs": [
+    {
+      "id": "emploi",
+      "titre": "Taux d'emploi",
+      "sous_titre": "20-64 ans, en % de la population",
+      "decimales": 1,
+      "source": {
+        "jeu": "lfsa_ergan",
+        "params": {"geo": "BE", "age": "Y20-64", "sex": "T", "citizen": "TOTAL", "unit": "PC"},
+        "libelle": "Eurostat, enquête sur les forces de travail"
+      },
+      "depart": 2024,
+      "objectif": {
+        "type": "seuil_min",
+        "valeur": 80,
+        "annee": 2029,
+        "libelle": "80 % d'ici 2029",
+        "citation": "atteindre 80 % d'ici à 2029",
+        "page": "p. 15"
+      },
+      "limites": [
+        "L'accord ne précise pas la tranche d'âge. Il cite 72,1 % pour 2023, ce qui correspond à la série Eurostat des 20-64 ans, utilisée ici.",
+        "Certains médias évoquent 2030 ; le texte de l'accord indique 2029.",
+        "2025 est la première année de la législature : le chiffre reflète aussi des évolutions antérieures."
+      ]
+    },
+    {
+      "id": "deficit",
+      "titre": "Solde public",
+      "sous_titre": "Administrations publiques, en % du PIB (un déficit est négatif)",
+      "decimales": 1,
+      "source": {
+        "jeu": "gov_10dd_edpt1",
+        "params": {"geo": "BE", "sector": "S13", "na_item": "B9", "unit": "PC_GDP"},
+        "libelle": "Eurostat, comptes nationaux (capacité/besoin de financement)"
+      },
+      "depart": 2024,
+      "objectif": {
+        "type": "seuil_min",
+        "valeur": -3,
+        "annee": 2030,
+        "libelle": "déficit sous 3 % d'ici 2030",
+        "citation": "sous le seuil européen de 3 % d'ici 2030",
+        "page": "p. 9"
+      },
+      "limites": [
+        "Périmètre différent : l'accord vise l'« entité I », un terme que le texte ne définit pas (en général, le fédéral et la sécurité sociale). Eurostat mesure l'ensemble des administrations publiques, régions et communes comprises. La comparaison est donc indicative.",
+        "Hormis le seuil de 3 %, l'accord ne donne pas de solde cible chiffré.",
+        "Un déficit s'affiche en valeur négative : −5,2 % signifie un déficit de 5,2 % du PIB."
+      ]
+    },
+    {
+      "id": "recettes",
+      "titre": "Recettes publiques",
+      "sous_titre": "Administrations publiques, recettes totales en % du PIB",
+      "decimales": 1,
+      "etendue_min": 3,
+      "source": {
+        "jeu": "gov_10a_main",
+        "params": {"geo": "BE", "sector": "S13", "na_item": "TR", "unit": "PC_GDP"},
+        "libelle": "Eurostat, comptes nationaux (recettes totales)"
+      },
+      "depart": 2024,
+      "objectif": {
+        "type": "plafond_depart",
+        "annee": 2029,
+        "libelle": "pas de hausse de la pression fiscale",
+        "citation": "sans augmenter la pression fiscale, exprimée en recettes en % du PIB",
+        "page": "p. 10"
+      },
+      "limites": [
+        "Le texte ne précise pas l'agrégat visé (recettes totales, fiscales, fiscales et parafiscales). Nous affichons les recettes totales : c'est un repère, pas une mesure exacte de la « pression fiscale ».",
+        "L'engagement vaut pour toute la législature ; le niveau de départ retenu est celui de 2024.",
+        "Les chiffres 2024 et 2025 sont provisoires et peuvent être révisés."
+      ]
+    },
+    {
+      "id": "dette",
+      "titre": "Dette publique",
+      "sous_titre": "Dette brute consolidée des administrations publiques, en % du PIB",
+      "decimales": 1,
+      "contexte": true,
+      "source": {
+        "jeu": "gov_10dd_edpt1",
+        "params": {"geo": "BE", "sector": "S13", "na_item": "GD", "unit": "PC_GDP"},
+        "libelle": "Eurostat, comptes nationaux (dette brute)"
+      },
+      "depart": 2024,
+      "objectif": null,
+      "note_contexte": "L'accord ne fixe pas d'objectif chiffré pour la dette. Il cite des projections de la Banque nationale à politique inchangée (105,7 % en 2024, 130 % en 2038, p. 8), qui ne sont pas des objectifs.",
+      "limites": [
+        "Eurostat donne aujourd'hui 103,9 % pour 2024, un chiffre différent de celui cité par l'accord, probablement à cause de révisions statistiques."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "titre": "L'accord de gouvernement en chiffres",
+  "sous_titre": "Les objectifs chiffrés de l'accord de coalition fédérale (31 janvier 2025) face aux données officielles",
+  "accord": {
+    "page_officielle": "https://www.belgium.be/fr/la_belgique/pouvoirs_publics/autorites_federales/gouvernement_federal/politique/accord_de_gouvernement",
+    "pdf": "https://www.desy.ucl.ac.be/sites/default/files/2025-04/2025_01_31-Bart_De_Wever-Accord_coalition_federale.pdf"
+  },
+  "editeur": "investir.blog",
+  "ko_fi": "https://ko-fi.com/nathanaeldumortier",
+  "autres_outils": [
+    {"nom": "MacroETF", "url": "https://macroetf.com"},
+    {"nom": "HODLomètre", "url": "https://hodlometre.com"},
+    {"nom": "MarketOmètre", "url": "https://marketometre.netlify.app"},
+    {"nom": "MomentumStatic", "url": "https://momentumstatic.netlify.app"},
+    {"nom": "RotationShield", "url": "https://rotationshield.netlify.app"}
+  ],
+  "goatcounter": ""
+}

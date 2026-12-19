@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>%%TITLE%%</title>
+<meta name="description" content="%%DESCRIPTION%%">
+<style>%%CSS%%</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="kicker">Politique fédérale belge</p>
+    <h1>%%TITLE%%</h1>
+    <p class="lede">%%SUBTITLE%%</p>
+    <p class="neutral">Ce site ne juge pas l'action du gouvernement. Il met en regard des objectifs écrits dans l'accord de coalition et des statistiques officielles, avec leurs sources et leurs limites. Un écart n'est pas un verdict : voir <a href="#methode">Méthode et limites</a>.</p>
+    <p class="maj">Dernière mise à jour du site : %%MAJ%%</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section aria-labelledby="h-objectifs">
+    <h2 id="h-objectifs">Les objectifs chiffrés</h2>
+    <p class="intro">Trois engagements de l'accord peuvent être comparés à une série statistique publique. Chaque carte donne l'objectif, le point de départ, le dernier chiffre connu et le périmètre de la comparaison. La dette publique, qui n'a pas d'objectif chiffré dans l'accord, figure en dernier pour situer le contexte.</p>
+    <div class="grid">%%CARDS_MAIN%%</div>
+  </section>
+
+  <section aria-labelledby="h-echeancier" id="echeancier">
+    <h2 id="h-echeancier">Échéancier des engagements</h2>
+    <p class="intro">%%MESURES_RESUME%% Les autres engagements sont listés avec leur échéance, sans conclusion tant qu'ils n'ont pas été vérifiés.</p>
+    %%MESURES%%
+  </section>
+
+  <section aria-labelledby="h-methode" id="methode">
+    <h2 id="h-methode">Méthode et limites</h2>
+    %%METHODE%%
+  </section>
+</main>
+
+<footer class="foot"><div class="wrap">%%FOOTER%%</div></footer>
+
+<script type="application/json" id="data">%%DATA%%</script>
+<script>%%JS%%</script>
+%%GOATCOUNTER%%
+</body>
+</html>
