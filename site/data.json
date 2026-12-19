@@ -1,0 +1,95 @@
+{
+  "genere_le": "2026-12-19",
+  "indicateurs": {
+    "emploi": {
+      "origine": "api",
+      "maj_eurostat": "2026-12-10",
+      "series": {
+        "2019": 70.5,
+        "2020": 70.0,
+        "2021": 70.6,
+        "2022": 71.9,
+        "2023": 72.1,
+        "2024": 72.3,
+        "2025": 72.8
+      },
+      "calculs": {
+        "derniere_annee": 2025,
+        "derniere_valeur": 72.8,
+        "depart_valeur": 72.3,
+        "variation_depuis_depart": 0.5,
+        "rythme_observe": 0.5,
+        "cible": 80,
+        "ecart": 7.2,
+        "annees_restantes": 4,
+        "rythme_requis": 1.8
+      }
+    },
+    "deficit": {
+      "origine": "api",
+      "maj_eurostat": "2026-10-21",
+      "series": {
+        "2019": -2.0,
+        "2020": -9.0,
+        "2021": -5.4,
+        "2022": -3.5,
+        "2023": -4.1,
+        "2024": -4.4,
+        "2025": -5.2
+      },
+      "calculs": {
+        "derniere_annee": 2025,
+        "derniere_valeur": -5.2,
+        "depart_valeur": -4.4,
+        "variation_depuis_depart": -0.8,
+        "rythme_observe": -0.8,
+        "cible": -3,
+        "ecart": 2.2,
+        "annees_restantes": 5,
+        "rythme_requis": 0.44
+      }
+    },
+    "recettes": {
+      "origine": "api",
+      "maj_eurostat": "2026-10-21",
+      "series": {
+        "2019": 49.7,
+        "2020": 49.4,
+        "2021": 49.5,
+        "2022": 48.9,
+        "2023": 48.6,
+        "2024": 49.7,
+        "2025": 49.2
+      },
+      "calculs": {
+        "derniere_annee": 2025,
+        "derniere_valeur": 49.2,
+        "depart_valeur": 49.7,
+        "variation_depuis_depart": -0.5,
+        "rythme_observe": -0.5,
+        "cible": 49.7,
+        "ecart": -0.5
+      }
+    },
+    "dette": {
+      "origine": "api",
+      "maj_eurostat": "2026-10-21",
+      "series": {
+        "2019": 97.7,
+        "2020": 111.4,
+        "2021": 108.7,
+        "2022": 103.3,
+        "2023": 102.3,
+        "2024": 104.0,
+        "2025": 108.1
+      },
+      "calculs": {
+        "derniere_annee": 2025,
+        "derniere_valeur": 108.1,
+        "depart_valeur": 104.0,
+        "variation_depuis_depart": 4.1,
+        "rythme_observe": 4.1
+      }
+    }
+  }
+}

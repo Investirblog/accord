@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>L&#x27;accord de gouvernement en chiffres</title>
+<meta name="description" content="Les objectifs chiffrés de l&#x27;accord de coalition fédérale (31 janvier 2025) face aux données officielles. Indicateurs mis à jour automatiquement, sources et limites indiquées.">
+<style>:root {
+  color-scheme: light dark;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --ink: #191919;
+  --ink2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --series: #257de0;
+  --radius: 10px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0b0b;
+    --surface: #191919;
+    --ink: #efefef;
+    --ink2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --series: #338ced;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 16px/1.55 var(--font);
+}
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+a { color: inherit; text-decoration: underline; text-decoration-color: var(--axis); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--ink); }
+a:focus-visible, summary:focus-visible, .chart svg:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
+
+/* En-tête */
+.top { padding: 44px 0 28px; border-bottom: 1px solid var(--grid); }
+.kicker { margin: 0 0 6px; color: var(--ink2); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+h1 { margin: 0 0 10px; font-size: clamp(28px, 5vw, 42px); line-height: 1.15; letter-spacing: -.01em; }
+.lede { margin: 0 0 14px; max-width: 62ch; font-size: 18px; color: var(--ink2); }
+.neutral { margin: 0 0 10px; max-width: 70ch; }
+.maj { margin: 0; color: var(--ink2); font-size: 13px; }
+
+/* Sections */
+main section { padding-top: 40px; }
+h2 { margin: 0 0 8px; font-size: 24px; line-height: 1.25; }
+.intro { margin: 0 0 20px; max-width: 72ch; color: var(--ink2); }
+
+/* Cartes */
+.grid { display: grid; gap: 20px; grid-template-columns: 1fr; }
+@media (min-width: 800px) {
+  .grid { grid-template-columns: 1fr 1fr; }
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--grid);
+  border-radius: var(--radius);
+  padding: 20px;
+  min-width: 0;
+  scroll-margin-top: 16px;
+}
+.card h3 { margin: 0; font-size: 19px; line-height: 1.3; }
+.card .sub { margin: 2px 0 12px; color: var(--ink2); font-size: 14px; }
+.objectif { margin: 0 0 14px; font-size: 14px; }
+.objectif .tag {
+  display: inline-block; margin-right: 6px; padding: 1px 8px;
+  border: 1px solid var(--axis); border-radius: 999px;
+  color: var(--ink2); font-size: 12px;
+}
+.objectif .cite { display: block; margin-top: 4px; color: var(--ink2); }
+
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 10px; align-items: end; }
+.stats div { min-width: 0; }
+.stats dt { color: var(--ink2); font-size: 12px; line-height: 1.3; }
+.stats dd { margin: 2px 0 0; font-size: 22px; font-weight: 650; line-height: 1.2; }
+@media (max-width: 460px) { .stats dd { font-size: 18px; } }
+.pace { margin: 0 0 10px; color: var(--ink2); font-size: 13px; }
+.pace strong { color: var(--ink); font-weight: 650; white-space: nowrap; }
+
+/* Graphique */
+.chart { position: relative; height: 270px; margin: 6px 0 0; }
+.chart svg { display: block; width: 100%; height: 100%; touch-action: pan-y; overflow: visible; }
+.chart .grid-line { stroke: var(--grid); stroke-width: 1; }
+.chart .axis-line { stroke: var(--axis); stroke-width: 1; }
+.chart text { font: 12px var(--font); fill: var(--ink2); }
+.chart .tick { font-variant-numeric: tabular-nums; }
+.chart .ref-line { stroke: var(--ink2); stroke-width: 1.5; stroke-dasharray: 6 4; fill: none; }
+.chart .line { stroke: var(--series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; fill: none; }
+.chart .dot-end { fill: var(--series); stroke: var(--surface); stroke-width: 2; }
+.chart .dot-start { fill: var(--surface); stroke: var(--series); stroke-width: 2; }
+.chart .dot-hover { fill: var(--series); stroke: var(--surface); stroke-width: 2; }
+.chart .cross { stroke: var(--axis); stroke-width: 1; }
+.chart .end-label { fill: var(--ink); font-weight: 650; }
+.chart .ref-label { fill: var(--ink2); }
+.tip {
+  position: absolute; z-index: 2; pointer-events: none;
+  min-width: 120px; max-width: 220px; padding: 8px 10px;
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--axis); border-radius: 8px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / .12);
+  font-size: 13px; line-height: 1.4;
+}
+.tip[hidden] { display: none; }
+.tip .t-year { color: var(--ink2); font-size: 12px; }
+.tip .t-val { font-size: 17px; font-weight: 650; }
+.tip .t-note, .tip .t-gap { color: var(--ink2); font-size: 12px; }
+
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0 12px; color: var(--ink2); font-size: 12px; }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.k { display: inline-block; flex: none; }
+.k-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--series); }
+.k-ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--series); background: var(--surface); }
+.k-dash { width: 18px; height: 0; border-top: 1.5px dashed var(--ink2); }
+
+/* Tableaux */
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--grid); }
+thead th { color: var(--ink2); font-size: 12px; font-weight: 600; }
+.table-view td, .table-view th[scope="row"] { font-variant-numeric: tabular-nums; }
+.table-view th[scope="row"] { font-weight: 500; }
+details.table-view { margin: 0 0 12px; }
+details summary { cursor: pointer; color: var(--ink2); font-size: 13px; }
+details[open] summary { margin-bottom: 8px; }
+.table-view table { max-width: 420px; }
+
+.limites { margin: 0 0 12px; padding-left: 18px; color: var(--ink2); font-size: 13px; }
+.limites li { margin: 3px 0; }
+.source { margin: 0; color: var(--ink2); font-size: 12px; }
+
+/* Échéancier */
+table.mesures { background: var(--surface); border: 1px solid var(--grid); border-radius: var(--radius); }
+table.mesures td.date { white-space: nowrap; color: var(--ink2); width: 1%; }
+table.mesures .page { color: var(--ink2); font-size: 13px; }
+table.mesures .resume, table.mesures .sources { margin: 4px 0 0; color: var(--ink2); font-size: 13px; }
+table.mesures tr:target { background: color-mix(in srgb, var(--series) 8%, transparent); }
+.chip {
+  display: inline-block; padding: 2px 10px; white-space: nowrap;
+  border: 1px solid var(--axis); border-radius: 999px;
+  color: var(--ink); font-size: 12px; text-decoration: none;
+}
+a.chip:hover { border-color: var(--ink); }
+@media (max-width: 640px) {
+  table.mesures, table.mesures tbody { display: block; }
+  table.mesures thead { display: none; }
+  table.mesures tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--grid); }
+  table.mesures td { display: block; padding: 2px 12px; border: 0; width: auto; }
+  table.mesures td.date { width: auto; font-weight: 600; white-space: normal; }
+}
+
+/* Méthode */
+.methode { margin: 0 0 16px; padding-left: 20px; max-width: 78ch; }
+.methode li { margin: 8px 0; }
+.sources-list { margin: 8px 0; padding-left: 0; list-style: none; color: var(--ink2); font-size: 14px; }
+ul.sources-list li { margin: 2px 0; }
+
+.foot { margin-top: 56px; padding: 24px 0 40px; border-top: 1px solid var(--grid); color: var(--ink2); font-size: 14px; }
+.foot p { margin: 4px 0; }
+
+@media print {
+  body { background: #fff; color: #000; }
+  .card { break-inside: avoid; }
+  .tip { display: none; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="kicker">Politique fédérale belge</p>
+    <h1>L&#x27;accord de gouvernement en chiffres</h1>
+    <p class="lede">Les objectifs chiffrés de l&#x27;accord de coalition fédérale (31 janvier 2025) face aux données officielles</p>
+    <p class="neutral">Ce site ne juge pas l'action du gouvernement. Il met en regard des objectifs écrits dans l'accord de coalition et des statistiques officielles, avec leurs sources et leurs limites. Un écart n'est pas un verdict : voir <a href="#methode">Méthode et limites</a>.</p>
+    <p class="maj">Dernière mise à jour du site : 19 décembre 2026</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section aria-labelledby="h-objectifs">
+    <h2 id="h-objectifs">Les objectifs chiffrés</h2>
+    <p class="intro">Trois engagements de l'accord peuvent être comparés à une série statistique publique. Chaque carte donne l'objectif, le point de départ, le dernier chiffre connu et le périmètre de la comparaison. La dette publique, qui n'a pas d'objectif chiffré dans l'accord, figure en dernier pour situer le contexte.</p>
+    <div class="grid">
+<article class="card" id="emploi">
+  <header><h3>Taux d&#x27;emploi</h3><p class="sub">20-64 ans, en % de la population</p></header>
+  <p class="objectif"><span class="tag">Objectif de l'accord</span> <strong>80 % d&#x27;ici 2029</strong> <span class="cite">« atteindre 80 % d&#x27;ici à 2029 » (p. 15)</span></p>
+  <dl class="stats"><div><dt>Départ (2024)</dt><dd>72,3 %</dd></div><div><dt>Dernier chiffre (2025)</dt><dd>72,8 %</dd></div><div><dt>Reste à parcourir</dt><dd>7,2 pts</dd></div></dl>
+  <p class="pace">Rythme requis à partir de 2025 : <strong>+1,8 pt/an</strong> (moyenne linéaire jusqu'en 2029) · Rythme observé depuis 2024 : <strong>+0,5 pt/an</strong></p>
+  <div class="chart" data-chart="emploi" role="group" aria-label="Graphique en ligne : Taux d&#x27;emploi, de 70,5 % en 2019 à 72,8 % en 2025. Les valeurs figurent dans le tableau « Voir les données »."></div>
+  <p class="key"><span><span class="k k-dot"></span>Dernier chiffre</span> <span><span class="k k-ring"></span>Départ (2024)</span> <span><span class="k k-dash"></span>Objectif</span></p>
+  <details class="table-view"><summary>Voir les données</summary><div class="table-scroll"><table><thead><tr><th>Année</th><th>Valeur</th><th>Remarque</th></tr></thead><tbody><tr><th scope="row">2019</th><td>70,5 %</td><td></td></tr><tr><th scope="row">2020</th><td>70,0 %</td><td></td></tr><tr><th scope="row">2021</th><td>70,6 %</td><td>rupture de série</td></tr><tr><th scope="row">2022</th><td>71,9 %</td><td></td></tr><tr><th scope="row">2023</th><td>72,1 %</td><td></td></tr><tr><th scope="row">2024</th><td>72,3 %</td><td></td></tr><tr><th scope="row">2025</th><td>72,8 %</td><td></td></tr></tbody></table></div></details>
+  <ul class="limites"><li>L&#x27;accord ne précise pas la tranche d&#x27;âge. Il cite 72,1 % pour 2023, ce qui correspond à la série Eurostat des 20-64 ans, utilisée ici.</li><li>Certains médias évoquent 2030 ; le texte de l&#x27;accord indique 2029.</li><li>2025 est la première année de la législature : le chiffre reflète aussi des évolutions antérieures.</li></ul>
+  <p class="source">Source : Eurostat, enquête sur les forces de travail (<a href="https://ec.europa.eu/eurostat/databrowser/view/lfsa_ergan/default/table?lang=fr" rel="noopener">lfsa_ergan</a>) — récupéré automatiquement, jeu de données mis à jour par Eurostat le 10 décembre 2026.</p>
+</article>
+<article class="card" id="deficit">
+  <header><h3>Solde public</h3><p class="sub">Administrations publiques, en % du PIB (un déficit est négatif)</p></header>
+  <p class="objectif"><span class="tag">Objectif de l'accord</span> <strong>déficit sous 3 % d&#x27;ici 2030</strong> <span class="cite">« sous le seuil européen de 3 % d&#x27;ici 2030 » (p. 9)</span></p>
+  <dl class="stats"><div><dt>Départ (2024)</dt><dd>−4,4 %</dd></div><div><dt>Dernier chiffre (2025)</dt><dd>−5,2 %</dd></div><div><dt>Reste à parcourir</dt><dd>2,2 pts</dd></div></dl>
+  <p class="pace">Rythme requis à partir de 2025 : <strong>+0,4 pt/an</strong> (moyenne linéaire jusqu'en 2030) · Rythme observé depuis 2024 : <strong>−0,8 pt/an</strong></p>
+  <div class="chart" data-chart="deficit" role="group" aria-label="Graphique en ligne : Solde public, de −2,0 % en 2019 à −5,2 % en 2025. Les valeurs figurent dans le tableau « Voir les données »."></div>
+  <p class="key"><span><span class="k k-dot"></span>Dernier chiffre</span> <span><span class="k k-ring"></span>Départ (2024)</span> <span><span class="k k-dash"></span>Objectif</span></p>
+  <details class="table-view"><summary>Voir les données</summary><div class="table-scroll"><table><thead><tr><th>Année</th><th>Valeur</th><th>Remarque</th></tr></thead><tbody><tr><th scope="row">2019</th><td>−2,0 %</td><td></td></tr><tr><th scope="row">2020</th><td>−9,0 %</td><td></td></tr><tr><th scope="row">2021</th><td>−5,4 %</td><td></td></tr><tr><th scope="row">2022</th><td>−3,5 %</td><td></td></tr><tr><th scope="row">2023</th><td>−4,1 %</td><td></td></tr><tr><th scope="row">2024</th><td>−4,4 %</td><td></td></tr><tr><th scope="row">2025</th><td>−5,2 %</td><td></td></tr></tbody></table></div></details>
+  <ul class="limites"><li>Périmètre différent : l&#x27;accord vise l&#x27;« entité I », un terme que le texte ne définit pas (en général, le fédéral et la sécurité sociale). Eurostat mesure l&#x27;ensemble des administrations publiques, régions et communes comprises. La comparaison est donc indicative.</li><li>Hormis le seuil de 3 %, l&#x27;accord ne donne pas de solde cible chiffré.</li><li>Un déficit s&#x27;affiche en valeur négative : −5,2 % signifie un déficit de 5,2 % du PIB.</li></ul>
+  <p class="source">Source : Eurostat, comptes nationaux (capacité/besoin de financement) (<a href="https://ec.europa.eu/eurostat/databrowser/view/gov_10dd_edpt1/default/table?lang=fr" rel="noopener">gov_10dd_edpt1</a>) — récupéré automatiquement, jeu de données mis à jour par Eurostat le 21 octobre 2026.</p>
+</article>
+<article class="card" id="recettes">
+  <header><h3>Recettes publiques</h3><p class="sub">Administrations publiques, recettes totales en % du PIB</p></header>
+  <p class="objectif"><span class="tag">Objectif de l'accord</span> <strong>pas de hausse de la pression fiscale</strong> <span class="cite">« sans augmenter la pression fiscale, exprimée en recettes en % du PIB » (p. 10)</span></p>
+  <dl class="stats"><div><dt>Départ (2024)</dt><dd>49,7 %</dd></div><div><dt>Dernier chiffre (2025)</dt><dd>49,2 %</dd></div><div><dt>Écart au niveau de départ</dt><dd>−0,5 pt</dd></div></dl>
+  
+  <div class="chart" data-chart="recettes" role="group" aria-label="Graphique en ligne : Recettes publiques, de 49,7 % en 2019 à 49,2 % en 2025. Les valeurs figurent dans le tableau « Voir les données »."></div>
+  <p class="key"><span><span class="k k-dot"></span>Dernier chiffre</span> <span><span class="k k-ring"></span>Départ (2024)</span> <span><span class="k k-dash"></span>Niveau de départ (2024)</span></p>
+  <details class="table-view"><summary>Voir les données</summary><div class="table-scroll"><table><thead><tr><th>Année</th><th>Valeur</th><th>Remarque</th></tr></thead><tbody><tr><th scope="row">2019</th><td>49,7 %</td><td></td></tr><tr><th scope="row">2020</th><td>49,4 %</td><td></td></tr><tr><th scope="row">2021</th><td>49,5 %</td><td></td></tr><tr><th scope="row">2022</th><td>48,9 %</td><td></td></tr><tr><th scope="row">2023</th><td>48,6 %</td><td></td></tr><tr><th scope="row">2024</th><td>49,7 %</td><td></td></tr><tr><th scope="row">2025</th><td>49,2 %</td><td>provisoire</td></tr></tbody></table></div></details>
+  <ul class="limites"><li>Le texte ne précise pas l&#x27;agrégat visé (recettes totales, fiscales, fiscales et parafiscales). Nous affichons les recettes totales : c&#x27;est un repère, pas une mesure exacte de la « pression fiscale ».</li><li>L&#x27;engagement vaut pour toute la législature ; le niveau de départ retenu est celui de 2024.</li><li>Les chiffres 2024 et 2025 sont provisoires et peuvent être révisés.</li></ul>
+  <p class="source">Source : Eurostat, comptes nationaux (recettes totales) (<a href="https://ec.europa.eu/eurostat/databrowser/view/gov_10a_main/default/table?lang=fr" rel="noopener">gov_10a_main</a>) — récupéré automatiquement, jeu de données mis à jour par Eurostat le 21 octobre 2026.</p>
+</article>
+<article class="card" id="dette">
+  <header><h3>Dette publique</h3><p class="sub">Dette brute consolidée des administrations publiques, en % du PIB</p></header>
+  <p class="objectif"><span class="tag">Contexte</span> L&#x27;accord ne fixe pas d&#x27;objectif chiffré pour la dette. Il cite des projections de la Banque nationale à politique inchangée (105,7 % en 2024, 130 % en 2038, p. 8), qui ne sont pas des objectifs.</p>
+  <dl class="stats"><div><dt>Départ (2024)</dt><dd>104,0 %</dd></div><div><dt>Dernier chiffre (2025)</dt><dd>108,1 %</dd></div><div><dt>Variation depuis 2024</dt><dd>+4,1 pts</dd></div></dl>
+  
+  <div class="chart" data-chart="dette" role="group" aria-label="Graphique en ligne : Dette publique, de 97,7 % en 2019 à 108,1 % en 2025. Les valeurs figurent dans le tableau « Voir les données »."></div>
+  <p class="key"><span><span class="k k-dot"></span>Dernier chiffre</span> <span><span class="k k-ring"></span>Départ (2024)</span></p>
+  <details class="table-view"><summary>Voir les données</summary><div class="table-scroll"><table><thead><tr><th>Année</th><th>Valeur</th><th>Remarque</th></tr></thead><tbody><tr><th scope="row">2019</th><td>97,7 %</td><td></td></tr><tr><th scope="row">2020</th><td>111,4 %</td><td></td></tr><tr><th scope="row">2021</th><td>108,7 %</td><td></td></tr><tr><th scope="row">2022</th><td>103,3 %</td><td></td></tr><tr><th scope="row">2023</th><td>102,3 %</td><td></td></tr><tr><th scope="row">2024</th><td>104,0 %</td><td></td></tr><tr><th scope="row">2025</th><td>108,1 %</td><td></td></tr></tbody></table></div></details>
+  <ul class="limites"><li>Eurostat donne aujourd&#x27;hui 103,9 % pour 2024, un chiffre différent de celui cité par l&#x27;accord, probablement à cause de révisions statistiques.</li></ul>
+  <p class="source">Source : Eurostat, comptes nationaux (dette brute) (<a href="https://ec.europa.eu/eurostat/databrowser/view/gov_10dd_edpt1/default/table?lang=fr" rel="noopener">gov_10dd_edpt1</a>) — récupéré automatiquement, jeu de données mis à jour par Eurostat le 21 octobre 2026.</p>
+</article></div>
+  </section>
+
+  <section aria-labelledby="h-echeancier" id="echeancier">
+    <h2 id="h-echeancier">Échéancier des engagements</h2>
+    <p class="intro">3 engagements constatés sur 12, statuts vérifiés le 19 décembre 2026. Les autres engagements sont listés avec leur échéance, sans conclusion tant qu'ils n'ont pas été vérifiés.</p>
+    <div class="table-scroll"><table class="mesures"><thead><tr><th>Échéance</th><th>Engagement</th><th>Statut</th></tr></thead><tbody><tr id="m-periode-essai"><td class="date">31 décembre 2025 au plus tard</td><td><strong>Période d&#x27;essai réintroduite (préavis d&#x27;une semaine pendant six mois)</strong> <span class="page">(accord, p. 19)</span></td><td><span class="chip">? Échéance passée · à vérifier</span></td></tr><tr id="m-droit-de-greve"><td class="date">31 décembre 2025 au plus tard</td><td><strong>Clarification du droit de grève</strong> <span class="page">(accord, p. 26)</span></td><td><span class="chip">? Échéance passée · à vérifier</span></td></tr><tr id="m-plus-values"><td class="date">1er janvier 2026</td><td><strong>Contribution de solidarité de 10 % sur les plus-values financières</strong> <span class="page">(accord, p. 13-14)</span><p class="resume">Loi adoptée par le Parlement le 3 avril 2026, applicable aux plus-values réalisées depuis le 1er janvier 2026. Les intermédiaires financiers retiennent la taxe à partir du 1er juin 2026.</p><p class="sources">Sources : <a href="https://kpmg.com/be/fr/insights/my-tax-compass/people-services-insights/la-belgique-adopte-la-taxe-sur-les-plus-values-sur-actifs-financ.html" rel="noopener">KPMG</a>, <a href="https://fin.belgium.be/fr/particuliers/declaration-impot/revenus/taxe-plus-values" rel="noopener">SPF Finances</a>, <a href="https://www.securex.be/fr/lex4you/employeur/actualites/nouvel-impot-sur-les-plus-values-a-compter-du-1er-janvier-2026" rel="noopener">Securex</a></p></td><td><span class="chip">✓ Constaté</span></td></tr><tr id="m-chomage"><td class="date">à partir de 2026 (calendrier précisé après l&#x27;accord)</td><td><strong>Limitation des allocations de chômage dans le temps</strong> <span class="page">(accord, p. 16)</span><p class="resume">Mise en œuvre progressive, par vagues. Une vague d&#x27;exclusions a eu lieu le 1er avril 2026, selon BX1. Le calendrier complet s&#x27;étend plus loin que 2026.</p><p class="sources">Sources : <a href="https://bx1.be/categories/news/chomage-salaire-minimum-lez-quartier-nord-ce-qui-change-ou-non-le-1er-avril/" rel="noopener">BX1</a>, <a href="https://www.parismatch.be/actualites/societe/2026/04/01/salaires-en-hausse-tarifs-sociaux-pour-le-gaz-et-lelectricite-presence-militaire-tout-ce-qui-change-ce-1er-avril-2026-en-belgique-7TE3CD3R4VBZXF6S2LB6KKFHK4/" rel="noopener">Paris Match</a></p></td><td><span class="chip">✓ Constaté</span></td></tr><tr id="m-salaire-minimum-2026"><td class="date">1er avril 2026</td><td><strong>Salaire minimum : +35 € bruts</strong> <span class="page">(accord, p. 25)</span><p class="resume">En vigueur : le revenu minimum garanti passe à 2 189,81 € bruts par mois. Cette étape découle aussi d&#x27;un accord interprofessionnel de 2021 ; selon le cabinet de l&#x27;Emploi, les employeurs sont compensés intégralement.</p><p class="sources">Sources : <a href="https://www.securex.be/fr/lex4you/employeur/actualites/le-rmmmg-augmente-au-1er-avril-2026" rel="noopener">Securex</a>, <a href="https://bx1.be/?p=764756" rel="noopener">BX1</a></p></td><td><span class="chip">✓ Constaté</span></td></tr><tr id="m-index"><td class="date">31 décembre 2026</td><td><strong>Avis des partenaires sociaux sur le calcul de l&#x27;index</strong> <span class="page">(accord, p. 24-25)</span></td><td><span class="chip">· À venir</span></td></tr><tr id="m-retraite-anticipee"><td class="date">1er janvier 2027</td><td><strong>Retraite anticipée : 42 ans de carrière, à partir de 60 ans</strong> <span class="page">(accord, p. 53)</span></td><td><span class="chip">· À venir</span></td></tr><tr id="m-taxe-digitale"><td class="date">2027 au plus tard</td><td><strong>Taxe digitale</strong> <span class="page">(accord, p. 43)</span></td><td><span class="chip">· À venir</span></td></tr><tr id="m-facturation-temps-reel"><td class="date">à partir de 2028</td><td><strong>Facturation en temps réel (lutte contre la fraude)</strong> <span class="page">(accord, p. 48)</span></td><td><span class="chip">· À venir</span></td></tr><tr id="m-salaire-minimum-2028"><td class="date">2028</td><td><strong>Salaire minimum : nouvelle étape de hausse</strong> <span class="page">(accord, p. 25)</span></td><td><span class="chip">· À venir</span></td></tr><tr id="m-objectif-emploi"><td class="date">2029</td><td><strong>Taux d&#x27;emploi de 80 %</strong> <span class="page">(accord, p. 15)</span><p class="resume">Suivi par l&#x27;indicateur ci-dessus.</p></td><td><a class="chip" href="#emploi">↑ Voir l'indicateur</a></td></tr><tr id="m-objectif-deficit"><td class="date">2030</td><td><strong>Déficit sous 3 % (entité I)</strong> <span class="page">(accord, p. 9)</span><p class="resume">Suivi par l&#x27;indicateur ci-dessus, avec un périmètre différent.</p></td><td><a class="chip" href="#deficit">↑ Voir l'indicateur</a></td></tr></tbody></table></div>
+  </section>
+
+  <section aria-labelledby="h-methode" id="methode">
+    <h2 id="h-methode">Méthode et limites</h2>
+    
+<ul class="methode">
+  <li><strong>Point de départ.</strong> 2024 est la dernière année complète avant la législature, qui a débuté début 2025.</li>
+  <li><strong>Rythmes requis.</strong> Ce sont des moyennes linéaires calculées par ce site, pas une trajectoire officielle ni une prévision.</li>
+  <li><strong>Un écart n'est pas un verdict.</strong> Ces indicateurs dépendent de la conjoncture, des entités fédérées et de décisions antérieures. Le site ne désigne pas de responsable et ne prédit pas si un objectif sera atteint.</li>
+  <li><strong>Périmètres.</strong> Quand l'indicateur ne recouvre pas exactement l'objectif (solde public, recettes), la carte le dit.</li>
+  <li><strong>Mise à jour.</strong> Les séries sont récupérées chaque semaine sur l'API Eurostat. Si elle ne répond pas, le dernier jeu valide est conservé et son origine est indiquée sous chaque graphique.</li>
+  <li><strong>Échéancier.</strong> « Constaté » signifie vérifié sur les sources citées, à la date indiquée. « À vérifier » signifie que le contrôle n'a pas encore été fait : aucune mesure n'est déclarée réalisée sans source.</li>
+</ul>
+<p class="sources-list"><strong>Texte de l'accord :</strong>
+  <a href="https://www.belgium.be/fr/la_belgique/pouvoirs_publics/autorites_federales/gouvernement_federal/politique/accord_de_gouvernement" rel="noopener">page officielle</a> ·
+  <a href="https://www.desy.ucl.ac.be/sites/default/files/2025-04/2025_01_31-Bart_De_Wever-Accord_coalition_federale.pdf" rel="noopener">PDF utilisé pour les citations</a> (numéros de page du document).</p>
+<p class="sources-list"><strong>Données :</strong> Eurostat, réutilisation libre avec mention de la source.</p>
+<ul class="sources-list"><li><a href="https://ec.europa.eu/eurostat/databrowser/view/gov_10a_main/default/table?lang=fr" rel="noopener">gov_10a_main</a> — Eurostat, comptes nationaux (recettes totales)</li><li><a href="https://ec.europa.eu/eurostat/databrowser/view/gov_10dd_edpt1/default/table?lang=fr" rel="noopener">gov_10dd_edpt1</a> — Eurostat, comptes nationaux (capacité/besoin de financement)</li><li><a href="https://ec.europa.eu/eurostat/databrowser/view/gov_10dd_edpt1/default/table?lang=fr" rel="noopener">gov_10dd_edpt1</a> — Eurostat, comptes nationaux (dette brute)</li><li><a href="https://ec.europa.eu/eurostat/databrowser/view/lfsa_ergan/default/table?lang=fr" rel="noopener">lfsa_ergan</a> — Eurostat, enquête sur les forces de travail</li></ul>
+  </section>
+</main>
+
+<footer class="foot"><div class="wrap"><p>Autres outils gratuits : <a href="https://macroetf.com" rel="noopener">MacroETF</a> · <a href="https://hodlometre.com" rel="noopener">HODLomètre</a> · <a href="https://marketometre.netlify.app" rel="noopener">MarketOmètre</a> · <a href="https://momentumstatic.netlify.app" rel="noopener">MomentumStatic</a> · <a href="https://rotationshield.netlify.app" rel="noopener">RotationShield</a></p><p>Un outil gratuit de investir.blog · <a href="https://ko-fi.com/nathanaeldumortier" rel="noopener">Soutenir le projet</a></p></div></footer>
+
+<script type="application/json" id="data">{"indicateurs": [{"id": "emploi", "decimales": 1, "etendue_min": 0, "depart": 2024, "serie": [[2019, 70.5, ""], [2020, 70.0, ""], [2021, 70.6, "rupture de série"], [2022, 71.9, ""], [2023, 72.1, ""], [2024, 72.3, ""], [2025, 72.8, ""]], "objectif": {"valeur": 80, "libelle_ecart": "Écart à l'objectif", "etiquette": "Objectif : 80 % en 2029"}, "aria": "Graphique en ligne : Taux d'emploi, de 70,5 % en 2019 à 72,8 % en 2025. Les valeurs figurent dans le tableau « Voir les données »."}, {"id": "deficit", "decimales": 1, "etendue_min": 0, "depart": 2024, "serie": [[2019, -2.0, ""], [2020, -9.0, ""], [2021, -5.4, ""], [2022, -3.5, ""], [2023, -4.1, ""], [2024, -4.4, ""], [2025, -5.2, ""]], "objectif": {"valeur": -3, "libelle_ecart": "Écart à l'objectif", "etiquette": "Objectif : −3 % en 2030"}, "aria": "Graphique en ligne : Solde public, de −2,0 % en 2019 à −5,2 % en 2025. Les valeurs figurent dans le tableau « Voir les données »."}, {"id": "recettes", "decimales": 1, "etendue_min": 3, "depart": 2024, "serie": [[2019, 49.7, ""], [2020, 49.4, ""], [2021, 49.5, ""], [2022, 48.9, ""], [2023, 48.6, ""], [2024, 49.7, ""], [2025, 49.2, "provisoire"]], "objectif": {"valeur": 49.7, "libelle_ecart": "Écart au niveau de départ", "etiquette": "Niveau de 2024 : 49,7 %"}, "aria": "Graphique en ligne : Recettes publiques, de 49,7 % en 2019 à 49,2 % en 2025. Les valeurs figurent dans le tableau « Voir les données »."}, {"id": "dette", "decimales": 1, "etendue_min": 0, "depart": 2024, "serie": [[2019, 97.7, ""], [2020, 111.4, ""], [2021, 108.7, ""], [2022, 103.3, ""], [2023, 102.3, ""], [2024, 104.0, ""], [2025, 108.1, ""]], "objectif": null, "aria": "Graphique en ligne : Dette publique, de 97,7 % en 2019 à 108,1 % en 2025. Les valeurs figurent dans le tableau « Voir les données »."}]}</script>
+<script>(function () {
+  'use strict';
+
+  var NS = 'http://www.w3.org/2000/svg';
+  var MINUS = '\u2212';
+  var NBSP = '\u00a0';
+  var payload;
+  try {
+    payload = JSON.parse(document.getElementById('data').textContent);
+  } catch (err) {
+    return; // les tableaux « Voir les données » restent disponibles
+  }
+
+  /* ---------- Formatage français ---------- */
+  function fmtNum(x, dec, signed) {
+    var r = Number(x.toFixed(dec));
+    if (r === 0) r = 0;
+    var s = Math.abs(r).toFixed(dec).replace('.', ',');
+    if (r < 0) return MINUS + s;
+    return signed && r > 0 ? '+' + s : s;
+  }
+  function fmtPct(x, dec) { return fmtNum(x, dec) + NBSP + '%'; }
+  function fmtPts(x, dec, signed) {
+    var r = Number(x.toFixed(dec));
+    return fmtNum(x, dec, signed) + NBSP + (Math.abs(r) < 2 ? 'pt' : 'pts');
+  }
+
+  /* ---------- Échelle ---------- */
+  function niceStep(span, n) {
+    var raw = span / n;
+    var mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    var steps = [1, 2, 5, 10]; // pas « ronds » : des graduations lisibles, sans 2,5 ni 7,5
+    for (var i = 0; i < steps.length; i++) {
+      if (steps[i] * mag >= raw * 0.8) return steps[i] * mag;
+    }
+    return 10 * mag;
+  }
+  function round6(v) { return Math.round(v * 1e6) / 1e6; }
+
+  function makeScale(values, target, minSpan) {
+    var all = values.slice();
+    if (target !== null) all.push(target);
+    var lo = Math.min.apply(null, all);
+    var hi = Math.max.apply(null, all);
+    if (minSpan && hi - lo < minSpan) { // évite qu'une variation infime remplisse tout le graphique
+      var mid = (lo + hi) / 2;
+      lo = mid - minSpan / 2;
+      hi = mid + minSpan / 2;
+    }
+    var span = hi - lo || 1;
+    var pad = span * 0.15;
+    var step = niceStep(span + 2 * pad, 4);
+    var min = round6(Math.floor((lo - pad) / step) * step);
+    var max = round6(Math.ceil((hi + pad) / step) * step);
+    var ticks = [];
+    for (var v = min; v <= max + step / 1000; v = round6(v + step)) ticks.push(v);
+    return { min: min, max: max, ticks: ticks, step: step };
+  }
+
+  /* ---------- SVG ---------- */
+  function el(name, attrs, parent, text) {
+    var node = document.createElementNS(NS, name);
+    for (var k in attrs) if (Object.prototype.hasOwnProperty.call(attrs, k)) node.setAttribute(k, attrs[k]);
+    if (text !== undefined) node.textContent = text;
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+  function div(cls, parent) {
+    var d = document.createElement('div');
+    d.className = cls;
+    if (parent) parent.appendChild(d);
+    return d;
+  }
+
+  function drawChart(host, ind) {
+    var width = Math.max(260, Math.round(host.clientWidth));
+    var height = Math.max(200, Math.round(host.clientHeight));
+    host.textContent = '';
+
+    var pts = ind.serie;
+    var dec = ind.decimales;
+    var obj = ind.objectif;
+    var target = obj ? obj.valeur : null;
+    var m = { top: 14, right: 64, bottom: 28, left: 50 };
+    var pl = m.left, pr = width - m.right, pt = m.top, pb = height - m.bottom;
+    var inset = 10;
+    var y0 = pts[0][0], y1 = pts[pts.length - 1][0];
+    var scale = makeScale(pts.map(function (p) { return p[1]; }), target, ind.etendue_min);
+
+    function X(year) { return pl + inset + (year - y0) / (y1 - y0 || 1) * (pr - pl - 2 * inset); }
+    function Y(v) { return pb - (v - scale.min) / (scale.max - scale.min) * (pb - pt); }
+
+    var svg = el('svg', {
+      viewBox: '0 0 ' + width + ' ' + height, width: width, height: height,
+      role: 'img', tabindex: '0', 'aria-label': ind.aria + ' Flèches gauche et droite pour parcourir les années.'
+    }, host);
+
+    // grille et axe des ordonnées
+    var tickDec = scale.step % 1 === 0 ? 0 : 1;
+    scale.ticks.forEach(function (v, i) {
+      var y = Y(v);
+      el('line', { x1: pl, x2: pr, y1: y, y2: y, 'class': i === 0 ? 'axis-line' : 'grid-line' }, svg);
+      el('text', { x: pl - 8, y: y + 4, 'text-anchor': 'end', 'class': 'tick' }, svg, fmtNum(v, tickDec) + NBSP + '%');
+    });
+
+    // axe des abscisses
+    var every = (pr - pl) / pts.length < 44 ? 2 : 1;
+    pts.forEach(function (p, i) {
+      if (i % every !== 0 && i !== pts.length - 1) return;
+      el('text', { x: X(p[0]), y: height - 8, 'text-anchor': 'middle', 'class': 'tick' }, svg, String(p[0]));
+    });
+
+    // ligne de référence : pleine largeur, étiquette nommée et chiffrée
+    if (obj) {
+      var ry = Y(obj.valeur);
+      el('line', { x1: pl, x2: pr, y1: ry, y2: ry, 'class': 'ref-line' }, svg);
+      el('text', { x: pr, y: ry - 9, 'text-anchor': 'end', 'class': 'ref-label' }, svg, obj.etiquette);
+    }
+
+    // série
+    var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); }).join(' ');
+    el('path', { d: d, 'class': 'line' }, svg);
+
+    // repère de départ (anneau) puis dernier chiffre (point plein, étiqueté)
+    pts.forEach(function (p) {
+      if (ind.depart !== null && p[0] === ind.depart && p[0] !== y1) {
+        el('circle', { cx: X(p[0]), cy: Y(p[1]), r: 4.5, 'class': 'dot-start' }, svg);
+      }
+    });
+    var last = pts[pts.length - 1];
+    el('circle', { cx: X(last[0]), cy: Y(last[1]), r: 4.5, 'class': 'dot-end' }, svg);
+    el('text', { x: X(last[0]) + 10, y: Y(last[1]) + 4, 'text-anchor': 'start', 'class': 'end-label' }, svg, fmtPct(last[1], dec));
+
+    // couche de survol
+    var cross = el('line', { y1: pt, y2: pb, 'class': 'cross', visibility: 'hidden' }, svg);
+    var hover = el('circle', { r: 5, 'class': 'dot-hover', visibility: 'hidden' }, svg);
+    var hit = el('rect', { x: 0, y: 0, width: width, height: pb + 4, fill: 'transparent' }, svg);
+
+    var tip = div('tip', host);
+    tip.hidden = true;
+    tip.setAttribute('aria-hidden', 'true');
+    var tYear = div('t-year', tip), tVal = div('t-val', tip), tNote = div('t-note', tip), tGap = div('t-gap', tip);
+    var active = -1;
+
+    function show(i) {
+      i = Math.max(0, Math.min(pts.length - 1, i));
+      active = i;
+      var p = pts[i], x = X(p[0]), y = Y(p[1]);
+      cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible');
+      hover.setAttribute('cx', x); hover.setAttribute('cy', y); hover.setAttribute('visibility', 'visible');
+      tYear.textContent = String(p[0]);
+      tVal.textContent = fmtPct(p[1], dec);
+      tNote.textContent = p[2] ? p[2].charAt(0).toUpperCase() + p[2].slice(1) : '';
+      tNote.style.display = p[2] ? '' : 'none';
+      if (obj) {
+        tGap.textContent = obj.libelle_ecart + ' : ' + fmtPts(p[1] - obj.valeur, dec, true);
+        tGap.style.display = '';
+      } else {
+        tGap.style.display = 'none';
+      }
+      tip.hidden = false;
+      var w = tip.offsetWidth, h = tip.offsetHeight;
+      var left = x + 14;
+      if (left + w > width) left = x - 14 - w;
+      tip.style.left = Math.max(0, left) + 'px';
+      tip.style.top = Math.max(0, Math.min(pb - h, y - h / 2)) + 'px';
+    }
+    function hide() {
+      active = -1;
+      cross.setAttribute('visibility', 'hidden');
+      hover.setAttribute('visibility', 'hidden');
+      tip.hidden = true;
+    }
+    function nearest(clientX) {
+      var box = svg.getBoundingClientRect();
+      var px = (clientX - box.left) * (width / box.width);
+      var best = 0, bestDist = Infinity;
+      pts.forEach(function (p, i) {
+        var dist = Math.abs(X(p[0]) - px);
+        if (dist < bestDist) { bestDist = dist; best = i; }
+      });
+      return best;
+    }
+
+    hit.addEventListener('pointermove', function (e) { show(nearest(e.clientX)); });
+    hit.addEventListener('pointerdown', function (e) { show(nearest(e.clientX)); });
+    hit.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') hide(); });
+    svg.addEventListener('focus', function () { if (active < 0) show(pts.length - 1); });
+    svg.addEventListener('blur', hide);
+    svg.addEventListener('keydown', function (e) {
+      var key = e.key;
+      if (key === 'ArrowRight' || key === 'ArrowUp') show(active < 0 ? pts.length - 1 : active + 1);
+      else if (key === 'ArrowLeft' || key === 'ArrowDown') show(active < 0 ? pts.length - 1 : active - 1);
+      else if (key === 'Home') show(0);
+      else if (key === 'End') show(pts.length - 1);
+      else if (key === 'Escape') hide();
+      else return;
+      e.preventDefault();
+    });
+  }
+
+  /* ---------- Initialisation et redimensionnement ---------- */
+  var byId = {};
+  payload.indicateurs.forEach(function (ind) { byId[ind.id] = ind; });
+
+  document.querySelectorAll('.chart[data-chart]').forEach(function (host) {
+    var ind = byId[host.getAttribute('data-chart')];
+    if (!ind) return;
+    var lastWidth = 0;
+    function render() {
+      var w = Math.round(host.clientWidth);
+      if (w === lastWidth || w === 0) return;
+      lastWidth = w;
+      drawChart(host, ind);
+    }
+    render();
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(render).observe(host);
+    } else {
+      window.addEventListener('resize', render);
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
