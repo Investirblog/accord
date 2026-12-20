@@ -49,5 +49,7 @@ jobs:
             echo "Aucun changement."
           else
             git commit -m "Mise à jour automatique des données"
+            # si quelqu'un a poussé pendant l'exécution, on se remet à jour avant de pousser
+            git pull --rebase origin main
             git push
           fi
