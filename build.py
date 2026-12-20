@@ -442,58 +442,121 @@ def render_tiles(objectifs: dict, data: dict, derived: dict) -> str:
     return "".join(out)
 
 
+# Statuts de l'échéancier : (libellé, sens). L'ordre est celui de la légende.
+STATES = {
+    "constate": ("Constaté", "vérifié sur des sources citées"),
+    "adopte": ("Adopté", "voté, pas encore appliqué"),
+    "en_cours": ("En cours", "mise en œuvre commencée"),
+    "avenir": ("À venir", "échéance pas encore atteinte"),
+    "a_confirmer": ("À confirmer", "échéance passée, pas encore vérifiée"),
+    "carte": ("Suivi par un graphique", "voir les objectifs ci-dessus"),
+    "sans_date": ("Sans échéance", "aucune date dans l'accord"),
+}
+NOTE_A_CONFIRMER = ("L'échéance annoncée est passée. Nous n'avons pas encore pu confirmer "
+                    "si la mesure est en vigueur.")
+
+
 def mesure_state(m: dict, today: dt.date) -> str:
-    if m["statut"] in ("constate", "adopte"):
-        return m["statut"]
-    if m["statut"] == "voir_carte":
+    statut = m["statut"]
+    if statut in ("constate", "adopte", "en_cours"):
+        return statut
+    if statut == "voir_carte":
         return "carte"
     if not m.get("echeance"):
         return "sans_date"
-    return "passee" if parse_iso(m["echeance"]) < today else "avenir"
+    return "a_confirmer" if parse_iso(m["echeance"]) < today else "avenir"
 
 
-CHIPS = {
-    "constate": "✓ Constaté",
-    "adopte": "◐ Adopté · pas encore appliqué",
-    "carte": "↑ Voir l'indicateur",
-    "passee": "? Échéance passée · à vérifier",
-    "avenir": "· À venir",
-    "sans_date": "· Pas d'échéance précisée",
-}
+def render_timeline_item(m: dict, state: str) -> str:
+    label = STATES[state][0]
+    if state == "carte":
+        chip = f'<a class="chip st-{state}" href="#{esc(m["ancre"])}">{esc(label)} ↑</a>'
+    else:
+        chip = f'<span class="chip st-{state}">{esc(label)}</span>'
+    extra = ""
+    if m.get("resume"):
+        extra += f'<p class="resume">{esc(m["resume"])}</p>'
+    if state == "a_confirmer":
+        extra += f'<p class="note">{esc(NOTE_A_CONFIRMER)}</p>'
+    if m.get("sources"):
+        links = ", ".join(f'<a href="{esc(s["url"])}" rel="noopener">{esc(s["titre"])}</a>' for s in m["sources"])
+        extra += f'<p class="sources">Sources : {links}</p>'
+    return (
+        f'<li class="tl-item st-{state}" id="m-{esc(m["id"])}" data-state="{state}">'
+        '<span class="tl-mark" aria-hidden="true"></span>'
+        f'<div class="tl-date"><span class="cap">Échéance annoncée</span>{esc(m["echeance_texte"])}</div>'
+        f'<div class="tl-body"><h4>{esc(m["titre"])} <span class="page">(accord, {esc(m["page"])})</span></h4>'
+        f'<p class="status">{chip}</p>{extra}</div></li>'
+    )
 
 
-def render_mesures(config: dict, today: dt.date) -> tuple[str, dict]:
-    mesures = sorted(enumerate(config["mesures"]),
-                     key=lambda im: (im[1].get("echeance") or "9999-12-31", im[0]))
-    rows, counts = [], {k: 0 for k in CHIPS}
-    for _, m in mesures:
-        state = mesure_state(m, today)
-        counts[state] += 1
-        if state == "carte":
-            chip = f'<a class="chip chip-{state}" href="#{esc(m["ancre"])}">{CHIPS[state]}</a>'
+def render_timeline(config: dict, today: dt.date) -> tuple[str, dict]:
+    """Frise chronologique par année, avec un repère « Aujourd'hui » placé entre les
+    échéances passées et les échéances à venir. Les mesures sans date vont en fin de liste."""
+    counts = {k: 0 for k in STATES}
+    indexed = list(enumerate(config["mesures"]))
+    dated = sorted((im for im in indexed if im[1].get("echeance")), key=lambda im: (im[1]["echeance"], im[0]))
+    undated = [im for im in indexed if not im[1].get("echeance")]
+
+    sequence, placed = [], False   # (année, kind, mesure)
+    for _, m in dated:
+        if not placed and parse_iso(m["echeance"]) > today:
+            sequence.append((today.year, "today", None))
+            placed = True
+        sequence.append((parse_iso(m["echeance"]).year, "item", m))
+    if not placed:
+        sequence.append((today.year, "today", None))
+
+    groups: list[tuple[str, list[str]]] = []
+    for year, kind, m in sequence:
+        if not groups or groups[-1][0] != str(year):
+            groups.append((str(year), []))
+        if kind == "today":
+            groups[-1][1].append(
+                f'<li class="tl-today"><span class="pill">Aujourd\'hui · {esc(date_fr(today))}</span></li>')
         else:
-            chip = f'<span class="chip chip-{state}">{CHIPS[state]}</span>'
-        detail = f'<p class="resume">{esc(m["resume"])}</p>' if m.get("resume") else ""
-        sources = ""
-        if m.get("sources"):
-            links = ", ".join(f'<a href="{esc(s["url"])}" rel="noopener">{esc(s["titre"])}</a>' for s in m["sources"])
-            sources = f'<p class="sources">Sources : {links}</p>'
-        rows.append(
-            f'<tr id="m-{esc(m["id"])}"><td class="date">{esc(m["echeance_texte"])}</td>'
-            f'<td><strong>{esc(m["titre"])}</strong> <span class="page">(accord, {esc(m["page"])})</span>{detail}{sources}</td>'
-            f"<td>{chip}</td></tr>"
-        )
-    table = ('<div class="table-scroll"><table class="mesures"><thead><tr><th>Échéance</th><th>Engagement</th>'
-             f"<th>Statut</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>")
-    return table, counts
+            state = mesure_state(m, today)
+            counts[state] += 1
+            groups[-1][1].append(render_timeline_item(m, state))
+    if undated:
+        rows = []
+        for _, m in undated:
+            state = mesure_state(m, today)
+            counts[state] += 1
+            rows.append(render_timeline_item(m, state))
+        groups.append(("Sans échéance précisée", rows))
+
+    body = "".join(
+        f'<section class="tl-group"><h3 class="tl-year">{esc(label)}</h3><ol class="tl-list">{"".join(rows)}</ol></section>'
+        for label, rows in groups)
+    return f'<div class="tl" id="frise">{body}</div>', counts
 
 
-def mesures_resume(counts: dict, total: int, verifie: str) -> str:
-    c, a = counts["constate"], counts["adopte"]
-    parts = [f"{c} {plural(c, 'engagement constaté', 'engagements constatés')}"]
-    if a:
-        parts.append(f"{a} {plural(a, 'adopté')} mais pas encore appliqué{'s' if a > 1 else ''}")
-    return f"{' et '.join(parts)} sur {total} listés, statuts vérifiés le {verifie}."
+def render_filters(counts: dict) -> str:
+    chips = "".join(
+        f'<button type="button" class="fchip st-{key}" data-filter="{key}" aria-pressed="false" '
+        f'title="{esc(STATES[key][1])}"><span class="tl-mark" aria-hidden="true"></span>'
+        f'{esc(STATES[key][0])} <span class="n">{counts[key]}</span></button>'
+        for key in STATES if counts[key])
+    legend = " · ".join(f"<strong>{esc(STATES[k][0])}</strong> : {esc(STATES[k][1])}" for k in STATES if counts[k])
+    return (f'<div class="filters" role="group" aria-label="Filtrer par statut">{chips}</div>'
+            f'<p class="legend">{legend}</p>'
+            '<p class="filter-hint js-only">Touchez un statut pour filtrer la liste ; touchez-le à nouveau pour tout réafficher.</p>'
+            '<p class="sr-only" id="filter-status" aria-live="polite"></p>')
+
+
+def mesures_resume(total: int, verifie: str) -> str:
+    return f"{total} engagements listés, statuts vérifiés le {verifie}."
+
+
+def render_banner(site: dict) -> str:
+    b = site.get("bandeau")
+    if not b:
+        return ""
+    links = ", ".join(f'<a href="{esc(s["url"])}" rel="noopener">{esc(s["titre"])}</a>' for s in b.get("sources", []))
+    src = f' <span class="src">Sources : {links}.</span>' if links else ""
+    return (f'<aside class="banner" aria-label="Contexte politique"><p><strong>{esc(b["titre"])}</strong> '
+            f'{esc(b["texte"])}{src}</p></aside>')
 
 
 def render_methode(site: dict, objectifs: dict) -> str:
@@ -508,7 +571,8 @@ def render_methode(site: dict, objectifs: dict) -> str:
   <li><strong>Périmètres.</strong> Quand l'indicateur ne recouvre pas exactement l'objectif (solde public, recettes, investissements), la carte le dit.</li>
   <li><strong>Choix de lecture.</strong> Quand l'accord ne précise pas une année de référence ou un agrégat, la carte indique le choix retenu et son effet.</li>
   <li><strong>Mise à jour.</strong> Les séries sont récupérées chaque semaine sur l'API Eurostat. Si elle ne répond pas, le dernier jeu valide est conservé et son origine est indiquée sous chaque graphique.</li>
-  <li><strong>Échéancier.</strong> « Constaté » signifie vérifié sur les sources citées, à la date indiquée. « Adopté » signifie voté mais pas encore appliqué. « À vérifier » signifie que le contrôle n'a pas encore été fait : aucune mesure n'est déclarée réalisée sans source.</li>
+  <li><strong>Échéancier.</strong> Chaque statut est vérifié à la main sur des sources citées, à la date indiquée. « Constaté » : la mesure est en vigueur. « Adopté » : votée, pas encore appliquée. « En cours » : mise en œuvre commencée. « À confirmer » : l'échéance annoncée est passée et le contrôle n'a pas encore été fait. Aucune mesure n'est déclarée réalisée sans source.</li>
+  <li><strong>Ce site suit un texte, pas un gouvernement.</strong> Les statistiques se mettent à jour seules. La liste des objectifs et des mesures est tenue à la main à partir de l'accord de coalition du 31 janvier 2025 : elle reste valable quel que soit l'avenir du gouvernement, et un nouvel accord demanderait un nouveau travail de lecture.</li>
   <li><strong>Ce qui n'est pas suivi.</strong> Les engagements sans statistique officielle gratuite et exploitable (par exemple le rail belge, confidentiel chez Eurostat) apparaissent dans l'échéancier, sans courbe.</li>
 </ul>
 <p class="sources-list"><strong>Texte de l'accord :</strong>
@@ -560,7 +624,7 @@ def render_hero_stats(objectifs: dict, mesures: dict) -> str:
     n_mes = len(mesures["mesures"])
     items = [
         (str(n_obj), plural(n_obj, "objectif chiffré suivi", "objectifs chiffrés suivis")),
-        (str(n_mes), plural(n_mes, "engagement daté listé", "engagements datés listés")),
+        (str(n_mes), plural(n_mes, "engagement listé", "engagements listés")),
         ("1×/semaine", "mise à jour automatique des données"),
     ]
     return "".join(f"<li><strong>{esc(a)}</strong><span>{esc(b)}</span></li>" for a, b in items)
@@ -570,7 +634,7 @@ def render_page(objectifs: dict, mesures: dict, site: dict, data: dict, today: d
     derived = {ind["id"]: derive(ind, data[ind["id"]]) for ind in objectifs["indicateurs"]}
     ordered = sorted(objectifs["indicateurs"], key=lambda i: bool(i.get("contexte")))  # contexte en dernier
     cards = "".join(render_card(i, data[i["id"]], derived[i["id"]], objectifs) for i in ordered)
-    table, counts = render_mesures(mesures, today)
+    table, counts = render_timeline(mesures, today)
     verifie = date_fr(parse_iso(mesures["verifie_le"]))
     payload = json.dumps(js_payload(objectifs, data, derived), ensure_ascii=False).replace("</", "<\\/")
 
@@ -591,7 +655,9 @@ def render_page(objectifs: dict, mesures: dict, site: dict, data: dict, today: d
         "%%TILES%%": render_tiles(objectifs, data, derived),
         "%%CARDS_MAIN%%": cards,
         "%%MESURES%%": table,
-        "%%MESURES_RESUME%%": esc(mesures_resume(counts, len(mesures["mesures"]), verifie)),
+        "%%FILTERS%%": render_filters(counts),
+        "%%BANNER%%": render_banner(site),
+        "%%MESURES_RESUME%%": esc(mesures_resume(len(mesures["mesures"]), verifie)),
         "%%METHODE%%": render_methode(site, objectifs),
         "%%FOOTER%%": render_footer(site),
         "%%GOATCOUNTER%%": goat,

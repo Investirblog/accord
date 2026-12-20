@@ -1,5 +1,5 @@
 {
-  "_note": "Valeurs initiales relevées le 2026-12-19 et le 2026-12-20 par lecture de l'API Eurostat (copies datées de sept. à déc. 2026). Le build les remplace par les données en direct dès qu'il peut joindre l'API. À contrôler au premier run : tesem010 donnait 69,7 pour l'emploi 2020 dans une copie antérieure, lfsa_ergan (mise à jour le 10/12/2026) donne 70,0.",
+  "_note": "Valeurs de secours (copie des données Eurostat récupérées en direct le 2026-12-20). Le build les remplace par les données en direct dès qu'il peut joindre l'API ; le dernier jeu valide est ensuite conservé dans cache.json.",
   "recupere": "2026-12-20",
   "indicateurs": {
     "emploi": {
@@ -36,15 +36,14 @@
         "2020": 49.4,
         "2021": 49.5,
         "2022": 48.9,
-        "2023": 48.7,
+        "2023": 48.6,
         "2024": 49.7,
-        "2025": 49.0
+        "2025": 49.2
       },
       "flags": {
-        "2024": "p",
         "2025": "p"
       },
-      "maj": "2026-07-21"
+      "maj": "2026-10-21"
     },
     "investissement": {
       "series": {
@@ -63,12 +62,12 @@
     },
     "routes": {
       "series": {
-        "2019": 646,
-        "2020": 499,
-        "2021": 516,
-        "2022": 540,
-        "2023": 501,
-        "2024": 470
+        "2019": 646.0,
+        "2020": 499.0,
+        "2021": 516.0,
+        "2022": 540.0,
+        "2023": 501.0,
+        "2024": 470.0
       },
       "flags": {},
       "maj": "2026-11-26"
@@ -79,12 +78,12 @@
         "2020": 111.4,
         "2021": 108.7,
         "2022": 103.3,
-        "2023": 102.5,
-        "2024": 103.9,
-        "2025": 107.9
+        "2023": 102.3,
+        "2024": 104.0,
+        "2025": 108.1
       },
       "flags": {},
-      "maj": "2026-04-22"
+      "maj": "2026-10-21"
     }
   }
 }

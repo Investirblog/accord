@@ -194,26 +194,57 @@ class Rendering(unittest.TestCase):
         self.assertEqual(st(statut="voir_carte"), "carte")
         self.assertEqual(st(statut="a_verifier", echeance=None), "sans_date")
         self.assertEqual(st(statut="a_verifier", echeance="2026-12-31"), "avenir")
-        self.assertEqual(st(statut="a_verifier", echeance="2026-01-01"), "passee")
+        self.assertEqual(st(statut="a_verifier", echeance="2026-01-01"), "a_confirmer")
+        self.assertEqual(st(statut="en_cours", echeance="2025-12-31"), "en_cours")
 
-    def test_measures_without_date_sort_last(self):
-        cfg = {"mesures": [
-            {"id": "b", "titre": "B", "page": "p. 1", "echeance": None, "echeance_texte": "sans date", "statut": "a_verifier"},
-            {"id": "a", "titre": "A", "page": "p. 2", "echeance": "2027-01-01", "echeance_texte": "1er janvier 2027", "statut": "a_verifier"},
-        ]}
-        table, counts = build.render_mesures(cfg, dt.date(2026, 12, 20))
-        self.assertLess(table.index('id="m-a"'), table.index('id="m-b"'))
-        self.assertEqual(counts["sans_date"], 1)
-        self.assertEqual(counts["avenir"], 1)
+    def _mesure(self, id_, echeance, statut="a_verifier", **kw):
+        return dict({"id": id_, "titre": id_.upper(), "page": "p. 1", "echeance": echeance,
+                     "echeance_texte": echeance or "sans date", "statut": statut}, **kw)
+
+    def test_timeline_orders_by_date_with_today_marker(self):
+        cfg = {"mesures": [self._mesure("futur", "2027-01-01"), self._mesure("passe", "2026-03-01"),
+                           self._mesure("sans", None)]}
+        html, counts = build.render_timeline(cfg, dt.date(2026, 12, 20))
+        order = [html.index(x) for x in ('id="m-passe"', "Aujourd'hui", 'id="m-futur"', 'id="m-sans"')]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(html.count('class="tl-today"'), 1)
+        self.assertIn(">2026<", html)
+        self.assertIn(">2027<", html)
+        self.assertIn("Sans échéance précisée", html)
+        self.assertEqual((counts["a_confirmer"], counts["avenir"], counts["sans_date"]), (1, 1, 1))
+
+    def test_timeline_today_marker_when_everything_is_past_or_future(self):
+        past = {"mesures": [self._mesure("a", "2025-06-01")]}
+        html, _ = build.render_timeline(past, dt.date(2026, 12, 20))
+        self.assertLess(html.index('id="m-a"'), html.index("Aujourd'hui"))
+        future = {"mesures": [self._mesure("b", "2030-06-01")]}
+        html, _ = build.render_timeline(future, dt.date(2026, 12, 20))
+        self.assertLess(html.index("Aujourd'hui"), html.index('id="m-b"'))
+
+    def test_timeline_explains_unconfirmed_past_deadlines(self):
+        cfg = {"mesures": [self._mesure("x", "2025-12-31"), self._mesure("y", "2025-12-31", statut="constate",
+               sources=[{"titre": "S", "url": "https://example.org"}])]}
+        html, _ = build.render_timeline(cfg, dt.date(2026, 12, 20))
+        self.assertEqual(html.count(build.esc(build.NOTE_A_CONFIRMER)), 1)   # seulement pour la mesure non vérifiée
+        self.assertIn('data-state="constate"', html)
+
+    def test_filters_show_only_used_states_with_counts(self):
+        html = build.render_filters({k: 0 for k in build.STATES} | {"constate": 4, "avenir": 10})
+        self.assertIn('data-filter="constate"', html)
+        self.assertIn('data-filter="avenir"', html)
+        self.assertNotIn('data-filter="adopte"', html)
+        self.assertIn('class="n">10<', html)
 
     def test_summary_sentence(self):
-        counts = {"constate": 3, "adopte": 2}
-        self.assertEqual(build.mesures_resume(counts, 24, "20 décembre 2026"),
-                         "3 engagements constatés et 2 adoptés mais pas encore appliqués sur 24 listés, "
-                         "statuts vérifiés le 20 décembre 2026.")
-        counts = {"constate": 1, "adopte": 0}
-        self.assertEqual(build.mesures_resume(counts, 5, "1er janvier 2027"),
-                         "1 engagement constaté sur 5 listés, statuts vérifiés le 1er janvier 2027.")
+        self.assertEqual(build.mesures_resume(24, "20 décembre 2026"),
+                         "24 engagements listés, statuts vérifiés le 20 décembre 2026.")
+
+    def test_banner(self):
+        site = {"bandeau": {"titre": "T.", "texte": "Texte <b>", "sources": [{"titre": "S", "url": "https://x.org"}]}}
+        html = build.render_banner(site)
+        self.assertIn("Texte &lt;b&gt;", html)   # échappé
+        self.assertIn('href="https://x.org"', html)
+        self.assertEqual(build.render_banner({}), "")
 
     def test_sparkline_is_fixed_size_and_ends_on_last_point(self):
         svg = build.sparkline({"series": {"2023": 1.0, "2024": 2.0, "2025": 1.5}})
@@ -323,12 +354,12 @@ class Config(unittest.TestCase):
 
     def test_verified_measures_have_sources(self):
         for m in self.mes["mesures"]:
-            if m["statut"] in ("constate", "adopte"):
+            if m["statut"] in ("constate", "adopte", "en_cours"):
                 self.assertTrue(m["sources"], m["id"])
                 self.assertTrue(all(s["url"].startswith("https://") for s in m["sources"]), m["id"])
 
     def test_measures_are_well_formed(self):
-        statuts = {"constate", "adopte", "a_verifier", "voir_carte"}
+        statuts = {"constate", "adopte", "en_cours", "a_verifier", "voir_carte"}
         for m in self.mes["mesures"]:
             self.assertIn(m["statut"], statuts, m["id"])
             self.assertTrue(m["page"].startswith("p. "), m["id"])
@@ -360,7 +391,7 @@ class FullBuild(unittest.TestCase):
             data = json.loads((Path(tmp) / "data.json").read_text(encoding="utf-8"))
         self.assertNotIn("%%", page)  # aucun gabarit non remplacé
         needles = (
-            "GovMonitor", "72,8\u00a0%", "80\u00a0%", "\u22125,2\u00a0%", "49,0\u00a0%", "107,9\u00a0%",
+            "GovMonitor", "72,8\u00a0%", "80\u00a0%", "\u22125,2\u00a0%", "49,2\u00a0%", "108,1\u00a0%",
             "1,8\u00a0pt/an", "3,2\u00a0%", "470\u00a0décès", "147\u00a0décès", "\u221224,5\u00a0décès/an",
             "Objectif : 323\u00a0décès en 2030", "Référence (2019)", "atteint",
         )

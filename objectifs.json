@@ -1,9 +1,18 @@
 {
   "depuis": 2019,
   "themes": [
-    {"id": "emploi", "nom": "Emploi"},
-    {"id": "finances", "nom": "Finances publiques"},
-    {"id": "routes", "nom": "Sécurité routière"}
+    {
+      "id": "emploi",
+      "nom": "Emploi"
+    },
+    {
+      "id": "finances",
+      "nom": "Finances publiques"
+    },
+    {
+      "id": "routes",
+      "nom": "Sécurité routière"
+    }
   ],
   "indicateurs": [
     {
@@ -14,7 +23,13 @@
       "decimales": 1,
       "source": {
         "jeu": "lfsa_ergan",
-        "params": {"geo": "BE", "age": "Y20-64", "sex": "T", "citizen": "TOTAL", "unit": "PC"},
+        "params": {
+          "geo": "BE",
+          "age": "Y20-64",
+          "sex": "T",
+          "citizen": "TOTAL",
+          "unit": "PC"
+        },
         "libelle": "Eurostat, enquête sur les forces de travail"
       },
       "depart": 2024,
@@ -40,7 +55,12 @@
       "decimales": 1,
       "source": {
         "jeu": "gov_10dd_edpt1",
-        "params": {"geo": "BE", "sector": "S13", "na_item": "B9", "unit": "PC_GDP"},
+        "params": {
+          "geo": "BE",
+          "sector": "S13",
+          "na_item": "B9",
+          "unit": "PC_GDP"
+        },
         "libelle": "Eurostat, comptes nationaux (capacité/besoin de financement)"
       },
       "depart": 2024,
@@ -67,7 +87,12 @@
       "etendue_min": 3,
       "source": {
         "jeu": "gov_10a_main",
-        "params": {"geo": "BE", "sector": "S13", "na_item": "TR", "unit": "PC_GDP"},
+        "params": {
+          "geo": "BE",
+          "sector": "S13",
+          "na_item": "TR",
+          "unit": "PC_GDP"
+        },
         "libelle": "Eurostat, comptes nationaux (recettes totales)"
       },
       "depart": 2024,
@@ -81,7 +106,7 @@
       "limites": [
         "Le texte ne précise pas l'agrégat visé (recettes totales, fiscales, fiscales et parafiscales). Nous affichons les recettes totales : c'est un repère, pas une mesure exacte de la « pression fiscale ».",
         "L'engagement vaut pour toute la législature ; le niveau de départ retenu est celui de 2024.",
-        "Les chiffres 2024 et 2025 sont provisoires et peuvent être révisés."
+        "Les chiffres les plus récents sont souvent provisoires (voir la colonne « Remarque » du tableau de données) et peuvent être révisés."
       ]
     },
     {
@@ -93,7 +118,12 @@
       "etendue_min": 1.2,
       "source": {
         "jeu": "gov_10a_main",
-        "params": {"geo": "BE", "sector": "S13", "na_item": "P51G", "unit": "PC_GDP"},
+        "params": {
+          "geo": "BE",
+          "sector": "S13",
+          "na_item": "P51G",
+          "unit": "PC_GDP"
+        },
         "libelle": "Eurostat, comptes nationaux (formation brute de capital fixe)"
       },
       "depart": 2024,
@@ -108,7 +138,7 @@
       "limites": [
         "Le texte vise « l'Entité 1 et l'Entité 2 » sans les définir, et ne donne aucune échéance. Eurostat mesure l'ensemble des administrations publiques, communes comprises : la comparaison est indicative.",
         "L'indicateur retenu est la formation brute de capital fixe (routes, bâtiments, équipements). Il n'inclut pas les subsides d'investissement versés à d'autres acteurs.",
-        "Le chiffre 2025 est provisoire et peut être révisé."
+        "Les chiffres les plus récents sont souvent provisoires (voir la colonne « Remarque » du tableau de données) et peuvent être révisés."
       ]
     },
     {
@@ -117,10 +147,17 @@
       "titre": "Morts sur les routes",
       "sous_titre": "Personnes tuées dans un accident de la route, par an",
       "decimales": 0,
-      "format": {"type": "nombre", "unite": "décès"},
+      "format": {
+        "type": "nombre",
+        "unite": "décès"
+      },
       "source": {
         "jeu": "sdg_11_40",
-        "params": {"geo": "BE", "tra_infr": "TOTAL", "unit": "NR"},
+        "params": {
+          "geo": "BE",
+          "tra_infr": "TOTAL",
+          "unit": "NR"
+        },
         "libelle": "Eurostat, indicateur de développement durable (décès sur la route)"
       },
       "depart": 2024,
@@ -136,7 +173,7 @@
       "limites": [
         "L'accord ne précise pas l'année de référence. Nous prenons 2019 (646 morts), l'année de référence de l'objectif européen : la cible est donc 323. Si la moitié de 2024 était visée (470), la cible serait de 235.",
         "L'accord vise aussi « zéro mort » d'ici 2050.",
-        "Les chiffres 2025 ne sont pas encore publiés par Eurostat : le dernier chiffre connu est celui de 2024, année de départ."
+        "Eurostat publie ces chiffres avec environ un an de décalage : le dernier chiffre connu peut être plus ancien que sur les autres cartes."
       ]
     },
     {
@@ -148,14 +185,19 @@
       "contexte": true,
       "source": {
         "jeu": "gov_10dd_edpt1",
-        "params": {"geo": "BE", "sector": "S13", "na_item": "GD", "unit": "PC_GDP"},
+        "params": {
+          "geo": "BE",
+          "sector": "S13",
+          "na_item": "GD",
+          "unit": "PC_GDP"
+        },
         "libelle": "Eurostat, comptes nationaux (dette brute)"
       },
       "depart": 2024,
       "objectif": null,
       "note_contexte": "L'accord ne fixe pas d'objectif chiffré pour la dette. Il cite des projections de la Banque nationale à politique inchangée (105,7 % en 2024, 130 % en 2038, p. 8), qui ne sont pas des objectifs.",
       "limites": [
-        "Eurostat donne aujourd'hui 103,9 % pour 2024, un chiffre différent de celui cité par l'accord, probablement à cause de révisions statistiques."
+        "Le chiffre d'Eurostat pour 2024 diffère de celui cité par l'accord (105,7 %) : l'un est une projection de la Banque nationale, l'autre une statistique observée, sujette à révisions."
       ]
     }
   ]

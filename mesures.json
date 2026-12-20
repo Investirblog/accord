@@ -68,9 +68,22 @@
       "echeance_texte": "31 décembre 2025 au plus tard",
       "titre": "Période d'essai réintroduite (préavis d'une semaine pendant six mois)",
       "page": "p. 19",
-      "statut": "a_verifier",
-      "resume": "",
-      "sources": []
+      "statut": "constate",
+      "resume": "Loi votée par la Chambre le 21 mai 2026, publiée au Moniteur belge le 15 juin 2026 et en vigueur depuis le 1er août 2026 pour les contrats qui débutent à partir de cette date. Il ne s'agit pas du rétablissement d'une clause d'essai : le préavis est ramené à une semaine, pour les deux parties, pendant les six premiers mois du contrat.",
+      "sources": [
+        {
+          "titre": "Centrius",
+          "url": "https://www.centrius.be/la-periode-d-essai-est-de-retour-ou-presque-ce-qui-change-des-le-1er-aout-2026/"
+        },
+        {
+          "titre": "UVCW",
+          "url": "https://www.uvcw.be/personnel/actus/art-10150"
+        },
+        {
+          "titre": "Securex",
+          "url": "https://www.securex.be/fr/lex4you/employeur/actualites/des-delais-de-preavis-plus-courts-durant-les-6-premiers-mois"
+        }
+      ]
     },
     {
       "id": "droit-de-greve",
@@ -79,8 +92,17 @@
       "titre": "Clarification du droit de grève",
       "page": "p. 26",
       "statut": "a_verifier",
-      "resume": "",
-      "sources": []
+      "resume": "Nous n'avons pas trouvé de confirmation qu'une loi ait été adoptée sur ce point. Une proposition de loi du MR sur la « liberté de travailler » en cas de grève a été examinée en commission de la Chambre en 2025 ; les syndicats et l'Institut fédéral des droits humains ont rendu des avis.",
+      "sources": [
+        {
+          "titre": "FGTB",
+          "url": "https://fgtb.be/echo/non-la-criminalisation-des-piquets-de-greve"
+        },
+        {
+          "titre": "Institut fédéral des droits humains",
+          "url": "https://www.institutfederaldroitshumains.be/sites/default/files/2025-10/Avis-IFDH-Liberte-de-travailler-greve-11-2025.pdf"
+        }
+      ]
     },
     {
       "id": "index",
@@ -173,16 +195,20 @@
       "echeance_texte": "31 décembre 2025 au plus tard",
       "titre": "Fonds de défense : première tranche",
       "page": "p. 9",
-      "statut": "a_verifier",
-      "resume": "La société SFPIM Defence a été créée par arrêté royal du 28 juillet 2025, et le conseil des ministres s'est prononcé le 3 avril 2026 sur les moyens et participations transférés au fonds. Reste à vérifier si la première tranche a bien été versée avant fin 2025.",
+      "statut": "en_cours",
+      "resume": "La société SFPIM Defence a été créée par arrêté royal du 28 juillet 2025. Le Conseil des ministres a arrêté ses moyens et les participations à y transférer le 3 avril 2026, et le fonds est présenté comme doté de près de 2 milliards d'euros. Nous n'avons pas trouvé de confirmation publique de la date de versement d'une « première tranche ».",
       "sources": [
         {
-          "titre": "news.belgium.be (SFPIM Defence)",
+          "titre": "Conseil des ministres du 3 avril 2026",
           "url": "https://news.belgium.be/fr/node/43474/pdf"
         },
         {
-          "titre": "La Libre (3 avril 2026)",
-          "url": "https://www.lalibre.be/dernieres-depeches/2026/04/03/accord-au-conseil-des-ministres-sur-les-moyens-du-fonds-defense-IN6NPRVINBDMJNIY6EOYPSYYUY/"
+          "titre": "La DH",
+          "url": "https://www.dhnet.be/dernieres-depeches/2026/04/03/accord-au-conseil-des-ministres-sur-les-moyens-du-fonds-defense-IN6NPRVINBDMJNIY6EOYPSYYUY/"
+        },
+        {
+          "titre": "RTBF",
+          "url": "https://www.rtbf.be/article/le-fonds-defense-dote-de-2-milliards-d-euros-ce-n-est-pas-une-depense-c-est-un-investissement-affirme-son-president-bernard-delvaux-11753363"
         }
       ]
     },

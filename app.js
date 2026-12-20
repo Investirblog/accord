@@ -1,3 +1,37 @@
+/* Filtre de l'échéancier (amélioration progressive : sans JavaScript, tout reste affiché). */
+(function () {
+  'use strict';
+  document.documentElement.classList.add('js');
+  var bar = document.querySelector('.filters');
+  if (!bar) return;
+  var items = [].slice.call(document.querySelectorAll('.tl-item'));
+  var groups = [].slice.call(document.querySelectorAll('.tl-group'));
+  var todays = [].slice.call(document.querySelectorAll('.tl-today'));
+  var status = document.getElementById('filter-status');
+  var active = null;
+  function apply() {
+    var shown = 0;
+    items.forEach(function (li) {
+      var hide = !!active && li.getAttribute('data-state') !== active;
+      li.hidden = hide;
+      if (!hide) shown++;
+    });
+    todays.forEach(function (t) { t.hidden = !!active; });
+    groups.forEach(function (g) { g.hidden = !!active && !g.querySelector('.tl-item:not([hidden])'); });
+    [].forEach.call(bar.querySelectorAll('.fchip'), function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-filter') === active));
+    });
+    if (status) status.textContent = active ? shown + (shown > 1 ? ' engagements affichés' : ' engagement affiché') : 'Tous les engagements sont affichés';
+  }
+  bar.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('.fchip') : null;
+    if (!btn) return;
+    var f = btn.getAttribute('data-filter');
+    active = active === f ? null : f;
+    apply();
+  });
+})();
+
 (function () {
   'use strict';
 

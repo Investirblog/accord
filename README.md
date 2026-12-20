@@ -2,9 +2,10 @@
 
 Une page unique qui met en regard les **objectifs chiffrés de l'accord de coalition fédéral** (De Wever, 31 janvier 2025) et des **statistiques officielles** (Eurostat), avec sources, périmètres et limites. Elle ne juge pas : un écart n'est pas un verdict.
 
-- Cinq objectifs comparables à une série publique, regroupés par thème (une couleur par thème) : taux d'emploi (80 % en 2029), solde public (sous −3 % en 2030), recettes publiques (pas de hausse de la pression fiscale), investissements publics (norme de 3 % du PIB) et morts sur les routes (réduction de moitié d'ici 2030).
+- Cinq objectifs comparables à une série publique, regroupés par thème (une seule couleur d'accent : la couleur ne signifie ni « bon » ni « mauvais ») : taux d'emploi (80 % en 2029), solde public (sous −3 % en 2030), recettes publiques (pas de hausse de la pression fiscale), investissements publics (norme de 3 % du PIB) et morts sur les routes (réduction de moitié d'ici 2030).
 - La dette publique figure pour le contexte (pas d'objectif chiffré).
-- Un échéancier liste les engagements datés ou sans date, avec un statut : **Constaté** (vérifié sur des sources citées), **Adopté · pas encore appliqué**, **À venir**, **Échéance passée · à vérifier** ou **Voir l'indicateur**. Aucune mesure n'est déclarée réalisée sans source.
+- Un échéancier en frise chronologique (par année, avec un repère « Aujourd'hui ») liste les engagements datés ou sans date. Statuts : **Constaté** (vérifié sur des sources citées), **Adopté** (voté, pas encore appliqué), **En cours**, **À venir**, **À confirmer** (échéance passée, pas encore vérifiée) et **Suivi par un graphique**. Aucune mesure n'est déclarée réalisée sans source. Les statuts se filtrent d'un toucher.
+- Un bandeau « Contexte politique » (dans `site.json`, clé `bandeau`) donne la situation à une date précise : à mettre à jour à la main quand elle change, ou à supprimer.
 - Le titre, le nom du site et le sous-titre se changent dans `site.json`.
 
 ## Fichiers (tous à la racine du dépôt, aucun dossier à créer)
@@ -48,7 +49,7 @@ Python 3.10+ suffit, sans dépendance externe. Ouvrir ensuite `site/index.html`.
 
 ## Maintenance : ce qui reste manuel
 
-- **L'échéancier** (`mesures.json`) : une mesure passe de « à vérifier » à « constaté » seulement avec au moins une source (le test `test_verified_measures_have_sources` l'impose).
+- **L'échéancier** (`mesures.json`) : une mesure passe de « à vérifier » à « constaté » (ou « adopté », « en cours ») seulement avec au moins une source (le test `test_verified_measures_have_sources` l'impose).
 - **Les citations de l'accord** : chaque objectif cite le texte et la page du PDF utilisé. Si un objectif est reformulé ou précisé (par exemple la définition de « l'entité I »), mettre à jour `objectifs.json` et les `limites`.
 - **Ajouter un indicateur** : ajouter un bloc dans `objectifs.json` (jeu Eurostat, paramètres isolant une seule série, thème, objectif de type `seuil_min`, `seuil_max` ou `plafond_depart`, et `format` si ce n'est pas un pourcentage) et une ligne dans `seed.json`. Le calcul d'écart, la tuile et le graphique sont génériques.
 
