@@ -12,6 +12,7 @@ on:
       - "style.css"
       - "app.js"
       - "build.py"
+      - "assets/**"
       - "test_build.py"
 
 permissions:

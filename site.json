@@ -2,6 +2,7 @@
   "marque": "GovMonitor",
   "titre": "L'accord Arizona à l'épreuve des chiffres",
   "sous_titre": "Les objectifs chiffrés de l'accord de coalition fédéral de janvier 2025, comparés aux statistiques officielles. Sans verdict, avec les sources.",
+  "url": "https://govmonitor.netlify.app",
   "accord": {
     "page_officielle": "https://www.belgium.be/fr/la_belgique/pouvoirs_publics/autorites_federales/gouvernement_federal/politique/accord_de_gouvernement",
     "pdf": "https://www.desy.ucl.ac.be/sites/default/files/2025-04/2025_01_31-Bart_De_Wever-Accord_coalition_federale.pdf"
@@ -30,7 +31,7 @@
       "url": "https://rotationshield.netlify.app"
     }
   ],
-  "goatcounter": "",
+  "goatcounter": "govmonitor",
   "bandeau": {
     "titre": "Contexte politique au 20 décembre 2026.",
     "texte": "Le 12 décembre, le Premier ministre a remis la démission du gouvernement au roi, qui l'a acceptée et a chargé l'exécutif d'expédier les affaires courantes. Ce site suit le texte de l'accord de coalition du 31 janvier 2025, quelle que soit la suite : les statistiques continuent de se mettre à jour seules, mais la liste des objectifs et des mesures est tenue à la main.",

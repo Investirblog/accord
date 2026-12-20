@@ -246,6 +246,24 @@ class Rendering(unittest.TestCase):
         self.assertIn('href="https://x.org"', html)
         self.assertEqual(build.render_banner({}), "")
 
+    def test_social_tags_use_absolute_urls_and_the_preview_image(self):
+        site = {"marque": "GovMonitor", "titre": "Titre <1>", "sous_titre": "Sous-titre.", "url": "https://exemple.org/"}
+        tags = build.render_social(site, apercu_existe=True)
+        self.assertIn('<link rel="canonical" href="https://exemple.org/">', tags)
+        self.assertIn('<meta property="og:image" content="https://exemple.org/apercu.png">', tags)
+        self.assertIn('<meta property="og:image:width" content="1200">', tags)
+        self.assertIn('<meta property="og:image:height" content="630">', tags)
+        self.assertIn('<meta name="twitter:card" content="summary_large_image">', tags)
+        self.assertIn("Titre &lt;1&gt;", tags)  # échappé
+        self.assertIn('content="summary"', build.render_social(site, apercu_existe=False))
+        self.assertNotIn("og:image", build.render_social(site, apercu_existe=False))
+        self.assertEqual(build.render_social({"marque": "M", "titre": "T", "sous_titre": "S"}), "")  # sans url : rien
+
+    def test_footer_mentions_the_audience_measure_only_when_enabled(self):
+        base = {"editeur": "Éditeur"}
+        self.assertNotIn("GoatCounter", build.render_footer(base))
+        self.assertIn("sans cookie", build.render_footer({**base, "goatcounter": "govmonitor"}))
+
     def test_sparkline_is_fixed_size_and_ends_on_last_point(self):
         svg = build.sparkline({"series": {"2023": 1.0, "2024": 2.0, "2025": 1.5}})
         self.assertIn('viewBox="0 0 132 34"', svg)
@@ -403,6 +421,22 @@ class FullBuild(unittest.TestCase):
         self.assertEqual(page.count('class="spark"'), 6)
         self.assertEqual(data["indicateurs"]["emploi"]["origine"], "seed")
         self.assertEqual(data["indicateurs"]["routes"]["calculs"]["ecart"], 147)
+
+    def test_goatcounter_and_social_preview_in_the_built_page(self):
+        import struct
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            build.main(["--offline", "--today", "2026-12-19", "--out", tmp, "--cache", str(Path(tmp) / "pas-de-cache.json")])
+            page = (Path(tmp) / "index.html").read_text(encoding="utf-8")
+            image = (Path(tmp) / "apercu.png").read_bytes()
+        self.assertIn('<script data-goatcounter="https://govmonitor.goatcounter.com/count" '
+                      'async src="//gc.zgo.at/count.js"></script>', page)
+        self.assertIn('<meta property="og:image" content="https://govmonitor.netlify.app/apercu.png">', page)
+        self.assertIn('<link rel="canonical" href="https://govmonitor.netlify.app/">', page)
+        self.assertEqual(image[:8], b"\x89PNG\r\n\x1a\n")
+        largeur, hauteur = struct.unpack(">II", image[16:24])   # en-tête IHDR
+        self.assertEqual((largeur, hauteur), (1200, 630))
+        self.assertLess(len(image), 1_000_000)  # reste léger pour les partages
 
     def test_payload_for_charts(self):
         import tempfile

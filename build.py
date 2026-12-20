@@ -20,6 +20,7 @@ import argparse
 import datetime as dt
 import html
 import json
+import shutil
 import sys
 import time
 import urllib.error
@@ -29,6 +30,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 API = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/"
+APERCU = ROOT / "assets" / "apercu.png"   # image d'aperçu pour les réseaux sociaux (1200 × 630)
+APERCU_LARGEUR, APERCU_HAUTEUR = 1200, 630
 BROWSER = "https://ec.europa.eu/eurostat/databrowser/view/{jeu}/default/table?lang=fr"
 UA = "govmonitor/1.1 (script de build)"
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
@@ -589,7 +592,43 @@ def render_footer(site: dict) -> str:
         parts.append(f"<p>Autres outils gratuits : {tools}</p>")
     support = f' · <a href="{esc(site["ko_fi"])}" rel="noopener">Soutenir le projet</a>' if site.get("ko_fi") else ""
     parts.append(f"<p>Un outil gratuit de {esc(site['editeur'])}{support}</p>")
+    if site.get("goatcounter"):
+        parts.append('<p class="small">Mesure d\'audience anonyme, sans cookie (<a href="https://www.goatcounter.com" rel="noopener">GoatCounter</a>).</p>')
     return "".join(parts)
+
+
+def render_social(site: dict, apercu_existe: bool | None = None) -> str:
+    """Balises de partage (Facebook, X, LinkedIn, Substack…) : lien canonique et image d'aperçu.
+
+    Il faut des adresses absolues : sans `url` dans site.json, on n'écrit rien."""
+    base = (site.get("url") or "").rstrip("/")
+    if not base:
+        return ""
+    titre = f"{site['marque']} — {site['titre']}"
+    description = f"{site['sous_titre']} Indicateurs mis à jour automatiquement, sources et limites indiquées."
+    tags = [
+        f'<link rel="canonical" href="{esc(base)}/">',
+        '<meta property="og:type" content="website">',
+        f'<meta property="og:site_name" content="{esc(site["marque"])}">',
+        '<meta property="og:locale" content="fr_BE">',
+        f'<meta property="og:url" content="{esc(base)}/">',
+    ]
+    if apercu_existe is None:
+        apercu_existe = APERCU.exists()
+    if apercu_existe:
+        alt = f"{titre} : trois mini-graphiques (taux d'emploi, solde public, morts sur les routes) avec leur objectif en pointillés."
+        image = f"{base}/{APERCU.name}"
+        tags += [
+            f'<meta property="og:image" content="{esc(image)}">',
+            f'<meta property="og:image:width" content="{APERCU_LARGEUR}">',
+            f'<meta property="og:image:height" content="{APERCU_HAUTEUR}">',
+            f'<meta property="og:image:alt" content="{esc(alt)}">',
+            '<meta name="twitter:card" content="summary_large_image">',
+            f'<meta name="twitter:image:alt" content="{esc(alt)}">',
+        ]
+    else:
+        tags.append('<meta name="twitter:card" content="summary">')
+    return "\n".join(tags)
 
 
 def js_payload(objectifs: dict, data: dict, derived: dict) -> dict:
@@ -650,6 +689,7 @@ def render_page(objectifs: dict, mesures: dict, site: dict, data: dict, today: d
         "%%TITLE%%": esc(site["titre"]),
         "%%SUBTITLE%%": esc(site["sous_titre"]),
         "%%DESCRIPTION%%": esc(f"{site['sous_titre']} Indicateurs mis à jour automatiquement, sources et limites indiquées."),
+        "%%SOCIAL%%": render_social(site),
         "%%HERO_STATS%%": render_hero_stats(objectifs, mesures),
         "%%MAJ%%": date_fr(today),
         "%%TILES%%": render_tiles(objectifs, data, derived),
@@ -699,6 +739,8 @@ def main(argv=None) -> int:
     out = ROOT / args.out
     out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text(page, encoding="utf-8")
+    if APERCU.exists():
+        shutil.copyfile(APERCU, out / APERCU.name)
     public = {
         "genere_le": today.isoformat(),
         "indicateurs": {

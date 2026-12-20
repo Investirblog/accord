@@ -2,18 +2,18 @@
 
 Une page unique qui met en regard les **objectifs chiffrés de l'accord de coalition fédéral** (De Wever, 31 janvier 2025) et des **statistiques officielles** (Eurostat), avec sources, périmètres et limites. Elle ne juge pas : un écart n'est pas un verdict.
 
-- Cinq objectifs comparables à une série publique, regroupés par thème (une seule couleur d'accent : la couleur ne signifie ni « bon » ni « mauvais ») : taux d'emploi (80 % en 2029), solde public (sous −3 % en 2030), recettes publiques (pas de hausse de la pression fiscale), investissements publics (norme de 3 % du PIB) et morts sur les routes (réduction de moitié d'ici 2030).
+- Cinq objectifs comparables à une série publique, regroupés par thème (une seule couleur pour les données, le bleu ; le dégradé bleu-violet-rose du site est purement décoratif : la couleur ne signifie ni « bon » ni « mauvais ») : taux d'emploi (80 % en 2029), solde public (sous −3 % en 2030), recettes publiques (pas de hausse de la pression fiscale), investissements publics (norme de 3 % du PIB) et morts sur les routes (réduction de moitié d'ici 2030).
 - La dette publique figure pour le contexte (pas d'objectif chiffré).
 - Un échéancier en frise chronologique (par année, avec un repère « Aujourd'hui ») liste les engagements datés ou sans date. Statuts : **Constaté** (vérifié sur des sources citées), **Adopté** (voté, pas encore appliqué), **En cours**, **À venir**, **À confirmer** (échéance passée, pas encore vérifiée) et **Suivi par un graphique**. Aucune mesure n'est déclarée réalisée sans source. Les statuts se filtrent d'un toucher.
 - Un bandeau « Contexte politique » (dans `site.json`, clé `bandeau`) donne la situation à une date précise : à mettre à jour à la main quand elle change, ou à supprimer.
 - Le titre, le nom du site et le sous-titre se changent dans `site.json`.
 
-## Fichiers (tous à la racine du dépôt, aucun dossier à créer)
+## Fichiers
 
 ```
 objectifs.json   objectifs, citations de l'accord (avec page), jeux Eurostat, limites
 mesures.json     échéancier et statuts (à tenir à jour à la main)
-site.json        nom du site, titre, sous-titre, liens, éditeur, Ko-fi, GoatCounter (facultatif)
+site.json        nom du site, titre, sous-titre, adresse du site (url), liens, éditeur, Ko-fi, GoatCounter (facultatif)
 seed.json        valeurs initiales (relevées à la main le 20/12/2026)
 page.html        gabarit de la page
 style.css        styles
@@ -21,15 +21,20 @@ app.js           graphiques (SVG), survol, toucher, clavier
 build.py         récupère les séries, calcule les écarts, écrit site/index.html
 test_build.py    tests
 netlify.toml     indique à Netlify de publier le dossier site/
+assets/          image d'aperçu des partages sociaux (apercu.png, 1200 × 630) et le script qui la génère
 ```
 
-Créés automatiquement par le workflow, à ne pas téléverser : le dossier `site/` (la page publiée) et `cache.json` (dernier jeu de données valide).
+Créés automatiquement par le workflow, à ne pas téléverser : le dossier `site/` (la page publiée, avec une copie de l'image d'aperçu) et `cache.json` (dernier jeu de données valide).
+
+**Mesure d'audience** : `"goatcounter": "govmonitor"` dans `site.json` ajoute le script GoatCounter (anonyme, sans cookie) et une ligne dans le pied de page. Vider la valeur le retire.
+
+**Image d'aperçu** (Facebook, X, LinkedIn, Substack…) : `assets/apercu.png` est copiée dans `site/` à chaque build et déclarée par les balises `og:image` (l'adresse absolue vient de `url` dans `site.json`). Pour la refaire après un changement de titre : `python assets/apercu.py` (Playwright et Chrome requis), puis commit. Les réseaux gardent l'ancienne image en mémoire ; leurs outils de débogage permettent de la rafraîchir.
 
 Ordre de repli pour chaque série : **API Eurostat → cache.json → seed.json**. L'origine est indiquée sous chaque graphique : un graphique n'affiche jamais des chiffres dont on ne connaît pas la provenance.
 
 ## Mettre en ligne
 
-1. **GitHub** : créer un dépôt, puis *Add file → Upload files* et glisser tous les fichiers de cette liste (sélectionnez-les ensemble ; ce sont uniquement des fichiers, pas de dossiers).
+1. **GitHub** : créer un dépôt, puis *Add file → Upload files* et glisser tous les fichiers de cette liste (sélectionnez-les ensemble ; ce sont uniquement des fichiers, pas de dossiers). `assets/apercu.png` est facultatif : sans lui, le site fonctionne, sans image d'aperçu.
 2. **Workflow** : *Add file → Create new file*, taper exactement `.github/workflows/update.yml` dans le champ du nom (les `/` créent les dossiers), coller le contenu du fichier `update.yml` fourni, puis *Commit changes*.
 3. **Première exécution** : onglet *Actions → Mise à jour des données → Run workflow*. Elle lance les tests, remplace les valeurs initiales par les données Eurostat en direct, crée `site/index.html` et le publie dans le dépôt. Ensuite elle recommence chaque lundi. Si l'API ne répond pas, le job échoue (GitHub vous prévient par e-mail) au lieu de republier d'anciens chiffres.
 4. **Netlify** : *Add new site → Import from Git*, choisir le dépôt. `netlify.toml` indique déjà le dossier publié (`site`), sans commande de build. À faire après l'étape 3, car le dossier `site/` n'existe qu'une fois le workflow passé.

@@ -6,9 +6,12 @@
   --ink2: #666666;
   --grid: #e7e7e7;
   --axis: #c2c2c2;
-  /* une seule couleur d'accent : la couleur ne code ni « bon » ni « mauvais » */
+  /* une seule couleur de données (bleu) ; violet et rose ne servent qu'à décorer.
+     La couleur ne code ni « bon » ni « mauvais », ni un thème. */
   --accent: #257de0;
   --deco: #6a4ce2;
+  --deco2: #dd4f93;
+  --grad: linear-gradient(90deg, var(--accent), var(--deco) 60%, var(--deco2));
   --series: var(--accent);
   --radius: 12px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -23,6 +26,7 @@
     --axis: #474747;
     --accent: #338ced;
     --deco: #9887ef;
+    --deco2: #e86aa6;
   }
 }
 * { box-sizing: border-box; }
@@ -43,15 +47,16 @@ a:focus-visible, summary:focus-visible, .chart svg:focus-visible { outline: 2px 
   padding: 18px 0 32px;
   border-bottom: 1px solid var(--grid);
   background:
-    radial-gradient(60% 120% at 0% 0%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 70%),
-    radial-gradient(50% 110% at 100% 0%, color-mix(in srgb, var(--deco) 10%, transparent), transparent 70%);
+    radial-gradient(55% 130% at 0% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%),
+    radial-gradient(50% 120% at 100% 0%, color-mix(in srgb, var(--deco) 17%, transparent), transparent 70%),
+    radial-gradient(45% 90% at 70% 100%, color-mix(in srgb, var(--deco2) 11%, transparent), transparent 70%);
 }
 .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 34px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -.01em; text-decoration: none; }
 .logo { display: block; flex: none; }
 .logo-bg { fill: var(--ink); }
-.lg-1 { fill: var(--accent); fill-opacity: .5; }
-.lg-2 { fill: var(--accent); fill-opacity: .75; }
+.lg-1 { fill: var(--deco2); }
+.lg-2 { fill: var(--deco); }
 .lg-3 { fill: var(--accent); }
 nav { display: flex; flex-wrap: wrap; gap: 2px; margin-left: -10px; }
 nav a { padding: 6px 10px; border-radius: 999px; color: var(--ink2); font-size: 14px; text-decoration: none; }
@@ -84,7 +89,7 @@ h2 { margin: 0 0 10px; font-size: 26px; line-height: 1.25; letter-spacing: -.01e
   padding: 16px 16px 14px;
   background: var(--surface);
   border: 1px solid var(--grid);
-  border-top: 4px solid var(--series);
+  position: relative;
   border-radius: var(--radius);
   color: inherit; text-decoration: none;
   transition: transform .12s ease, box-shadow .12s ease;
@@ -116,7 +121,7 @@ h2 { margin: 0 0 10px; font-size: 26px; line-height: 1.25; letter-spacing: -.01e
 .card {
   background: var(--surface);
   border: 1px solid var(--grid);
-  border-top: 4px solid var(--series);
+  position: relative;
   border-radius: var(--radius);
   padding: 20px;
   min-width: 0;
@@ -310,6 +315,7 @@ ul.sources-list li { margin: 2px 0; }
 
 .foot { margin-top: 56px; padding: 24px 0 40px; border-top: 1px solid var(--grid); color: var(--ink2); font-size: 14px; }
 .foot p { margin: 4px 0; }
+.foot .small { font-size: 12px; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -321,4 +327,11 @@ ul.sources-list li { margin: 2px 0; }
   .top { background: none; }
   .card, .tile { break-inside: avoid; }
   .tip, .hint { display: none; }
+}
+
+/* Liseré dégradé en haut des tuiles et des cartes : le même partout, il ne code rien. */
+.tile::before, .card::before {
+  content: ""; position: absolute; top: -1px; left: -1px; right: -1px; height: 4px;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--grad);
 }
