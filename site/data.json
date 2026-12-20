@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-19",
+  "genere_le": "2026-12-20",
   "indicateurs": {
     "emploi": {
       "origine": "api",
@@ -69,6 +69,51 @@
         "rythme_observe": -0.5,
         "cible": 49.7,
         "ecart": -0.5
+      }
+    },
+    "investissement": {
+      "origine": "api",
+      "maj_eurostat": "2026-10-21",
+      "series": {
+        "2019": 2.6,
+        "2020": 2.8,
+        "2021": 2.8,
+        "2022": 2.7,
+        "2023": 2.8,
+        "2024": 3.1,
+        "2025": 3.2
+      },
+      "calculs": {
+        "derniere_annee": 2025,
+        "derniere_valeur": 3.2,
+        "depart_valeur": 3.1,
+        "variation_depuis_depart": 0.1,
+        "rythme_observe": 0.1,
+        "cible": 3,
+        "ecart": -0.2,
+        "annees_restantes": null
+      }
+    },
+    "routes": {
+      "origine": "api",
+      "maj_eurostat": "2026-11-26",
+      "series": {
+        "2019": 646.0,
+        "2020": 499.0,
+        "2021": 516.0,
+        "2022": 540.0,
+        "2023": 501.0,
+        "2024": 470.0
+      },
+      "calculs": {
+        "derniere_annee": 2024,
+        "derniere_valeur": 470.0,
+        "reference_valeur": 646.0,
+        "depart_valeur": 470.0,
+        "cible": 323,
+        "ecart": 147.0,
+        "annees_restantes": 6,
+        "rythme_requis": -24.5
       }
     },
     "dette": {
