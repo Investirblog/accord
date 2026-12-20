@@ -1,6 +1,7 @@
 {
-  "titre": "L'accord de gouvernement en chiffres",
-  "sous_titre": "Les objectifs chiffrés de l'accord de coalition fédérale (31 janvier 2025) face aux données officielles",
+  "marque": "GovMonitor",
+  "titre": "L'accord Arizona à l'épreuve des chiffres",
+  "sous_titre": "Les objectifs chiffrés du gouvernement fédéral, comparés aux statistiques officielles. Sans verdict, avec les sources.",
   "accord": {
     "page_officielle": "https://www.belgium.be/fr/la_belgique/pouvoirs_publics/autorites_federales/gouvernement_federal/politique/accord_de_gouvernement",
     "pdf": "https://www.desy.ucl.ac.be/sites/default/files/2025-04/2025_01_31-Bart_De_Wever-Accord_coalition_federale.pdf"

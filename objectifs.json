@@ -1,8 +1,14 @@
 {
   "depuis": 2019,
+  "themes": [
+    {"id": "emploi", "nom": "Emploi"},
+    {"id": "finances", "nom": "Finances publiques"},
+    {"id": "routes", "nom": "Sécurité routière"}
+  ],
   "indicateurs": [
     {
       "id": "emploi",
+      "theme": "emploi",
       "titre": "Taux d'emploi",
       "sous_titre": "20-64 ans, en % de la population",
       "decimales": 1,
@@ -28,6 +34,7 @@
     },
     {
       "id": "deficit",
+      "theme": "finances",
       "titre": "Solde public",
       "sous_titre": "Administrations publiques, en % du PIB (un déficit est négatif)",
       "decimales": 1,
@@ -53,6 +60,7 @@
     },
     {
       "id": "recettes",
+      "theme": "finances",
       "titre": "Recettes publiques",
       "sous_titre": "Administrations publiques, recettes totales en % du PIB",
       "decimales": 1,
@@ -77,7 +85,63 @@
       ]
     },
     {
+      "id": "investissement",
+      "theme": "finances",
+      "titre": "Investissements publics",
+      "sous_titre": "Formation brute de capital fixe des administrations publiques, en % du PIB",
+      "decimales": 1,
+      "etendue_min": 1.2,
+      "source": {
+        "jeu": "gov_10a_main",
+        "params": {"geo": "BE", "sector": "S13", "na_item": "P51G", "unit": "PC_GDP"},
+        "libelle": "Eurostat, comptes nationaux (formation brute de capital fixe)"
+      },
+      "depart": 2024,
+      "objectif": {
+        "type": "seuil_min",
+        "valeur": 3,
+        "annee": null,
+        "libelle": "norme annuelle de 3 % du PIB",
+        "citation": "norme d'investissements publics annuels de 3 % du PIB",
+        "page": "p. 66"
+      },
+      "limites": [
+        "Le texte vise « l'Entité 1 et l'Entité 2 » sans les définir, et ne donne aucune échéance. Eurostat mesure l'ensemble des administrations publiques, communes comprises : la comparaison est indicative.",
+        "L'indicateur retenu est la formation brute de capital fixe (routes, bâtiments, équipements). Il n'inclut pas les subsides d'investissement versés à d'autres acteurs.",
+        "Le chiffre 2025 est provisoire et peut être révisé."
+      ]
+    },
+    {
+      "id": "routes",
+      "theme": "routes",
+      "titre": "Morts sur les routes",
+      "sous_titre": "Personnes tuées dans un accident de la route, par an",
+      "decimales": 0,
+      "format": {"type": "nombre", "unite": "décès"},
+      "source": {
+        "jeu": "sdg_11_40",
+        "params": {"geo": "BE", "tra_infr": "TOTAL", "unit": "NR"},
+        "libelle": "Eurostat, indicateur de développement durable (décès sur la route)"
+      },
+      "depart": 2024,
+      "reference_annee": 2019,
+      "objectif": {
+        "type": "seuil_max",
+        "valeur": 323,
+        "annee": 2030,
+        "libelle": "réduire de moitié le nombre de morts d'ici 2030",
+        "citation": "réduire de moitié le nombre de morts sur les routes d'ici à 2030",
+        "page": "p. 103"
+      },
+      "limites": [
+        "L'accord ne précise pas l'année de référence. Nous prenons 2019 (646 morts), l'année de référence de l'objectif européen : la cible est donc 323. Si la moitié de 2024 était visée (470), la cible serait de 235.",
+        "L'accord vise aussi « zéro mort » d'ici 2050.",
+        "Les chiffres 2025 ne sont pas encore publiés par Eurostat : le dernier chiffre connu est celui de 2024, année de départ."
+      ]
+    },
+    {
       "id": "dette",
+      "theme": "finances",
       "titre": "Dette publique",
       "sous_titre": "Dette brute consolidée des administrations publiques, en % du PIB",
       "decimales": 1,

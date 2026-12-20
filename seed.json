@@ -1,24 +1,88 @@
 {
-  "_note": "Valeurs initiales relevées le 2026-12-19 par lecture de l'API Eurostat (copies datées de sept. à déc. 2026). Le build les remplace par les données en direct dès qu'il peut joindre l'API. À contrôler au premier run : tesem010 donnait 69,7 pour l'emploi 2020 dans une copie antérieure, lfsa_ergan (mise à jour le 10/12/2026) donne 70,0.",
-  "recupere": "2026-12-19",
+  "_note": "Valeurs initiales relevées le 2026-12-19 et le 2026-12-20 par lecture de l'API Eurostat (copies datées de sept. à déc. 2026). Le build les remplace par les données en direct dès qu'il peut joindre l'API. À contrôler au premier run : tesem010 donnait 69,7 pour l'emploi 2020 dans une copie antérieure, lfsa_ergan (mise à jour le 10/12/2026) donne 70,0.",
+  "recupere": "2026-12-20",
   "indicateurs": {
     "emploi": {
-      "series": {"2019": 70.5, "2020": 70.0, "2021": 70.6, "2022": 71.9, "2023": 72.1, "2024": 72.3, "2025": 72.8},
-      "flags": {"2021": "b"},
+      "series": {
+        "2019": 70.5,
+        "2020": 70.0,
+        "2021": 70.6,
+        "2022": 71.9,
+        "2023": 72.1,
+        "2024": 72.3,
+        "2025": 72.8
+      },
+      "flags": {
+        "2021": "b"
+      },
       "maj": "2026-12-10"
     },
     "deficit": {
-      "series": {"2019": -2.0, "2020": -9.0, "2021": -5.4, "2022": -3.5, "2023": -4.1, "2024": -4.4, "2025": -5.2},
+      "series": {
+        "2019": -2.0,
+        "2020": -9.0,
+        "2021": -5.4,
+        "2022": -3.5,
+        "2023": -4.1,
+        "2024": -4.4,
+        "2025": -5.2
+      },
       "flags": {},
       "maj": "2026-10-21"
     },
     "recettes": {
-      "series": {"2019": 49.7, "2020": 49.4, "2021": 49.5, "2022": 48.9, "2023": 48.7, "2024": 49.7, "2025": 49.0},
-      "flags": {"2024": "p", "2025": "p"},
+      "series": {
+        "2019": 49.7,
+        "2020": 49.4,
+        "2021": 49.5,
+        "2022": 48.9,
+        "2023": 48.7,
+        "2024": 49.7,
+        "2025": 49.0
+      },
+      "flags": {
+        "2024": "p",
+        "2025": "p"
+      },
       "maj": "2026-07-21"
     },
+    "investissement": {
+      "series": {
+        "2019": 2.6,
+        "2020": 2.8,
+        "2021": 2.8,
+        "2022": 2.7,
+        "2023": 2.8,
+        "2024": 3.1,
+        "2025": 3.2
+      },
+      "flags": {
+        "2025": "p"
+      },
+      "maj": "2026-10-21"
+    },
+    "routes": {
+      "series": {
+        "2019": 646,
+        "2020": 499,
+        "2021": 516,
+        "2022": 540,
+        "2023": 501,
+        "2024": 470
+      },
+      "flags": {},
+      "maj": "2026-11-26"
+    },
     "dette": {
-      "series": {"2019": 97.7, "2020": 111.4, "2021": 108.7, "2022": 103.3, "2023": 102.5, "2024": 103.9, "2025": 107.9},
+      "series": {
+        "2019": 97.7,
+        "2020": 111.4,
+        "2021": 108.7,
+        "2022": 103.3,
+        "2023": 102.5,
+        "2024": 103.9,
+        "2025": 107.9
+      },
       "flags": {},
       "maj": "2026-04-22"
     }

@@ -1,21 +1,22 @@
-# L'accord de gouvernement en chiffres (prototype)
+# GovMonitor — L'accord Arizona à l'épreuve des chiffres (prototype)
 
 Une page unique qui met en regard les **objectifs chiffrés de l'accord de coalition fédéral** (De Wever, 31 janvier 2025) et des **statistiques officielles** (Eurostat), avec sources, périmètres et limites. Elle ne juge pas : un écart n'est pas un verdict.
 
-- Trois objectifs comparables à une série publique : taux d'emploi (80 % en 2029), solde public (sous −3 % en 2030), recettes publiques (pas de hausse de la pression fiscale).
+- Cinq objectifs comparables à une série publique, regroupés par thème (une couleur par thème) : taux d'emploi (80 % en 2029), solde public (sous −3 % en 2030), recettes publiques (pas de hausse de la pression fiscale), investissements publics (norme de 3 % du PIB) et morts sur les routes (réduction de moitié d'ici 2030).
 - La dette publique figure pour le contexte (pas d'objectif chiffré).
-- Un échéancier liste les engagements datés, avec un statut : **Constaté** (vérifié sur des sources citées), **À venir**, ou **Échéance passée · à vérifier**. Aucune mesure n'est déclarée réalisée sans source.
+- Un échéancier liste les engagements datés ou sans date, avec un statut : **Constaté** (vérifié sur des sources citées), **Adopté · pas encore appliqué**, **À venir**, **Échéance passée · à vérifier** ou **Voir l'indicateur**. Aucune mesure n'est déclarée réalisée sans source.
+- Le titre, le nom du site et le sous-titre se changent dans `site.json`.
 
 ## Fichiers (tous à la racine du dépôt, aucun dossier à créer)
 
 ```
 objectifs.json   objectifs, citations de l'accord (avec page), jeux Eurostat, limites
 mesures.json     échéancier et statuts (à tenir à jour à la main)
-site.json        titre, liens, éditeur, Ko-fi, GoatCounter (facultatif)
-seed.json        valeurs initiales (relevées à la main le 19/12/2026)
+site.json        nom du site, titre, sous-titre, liens, éditeur, Ko-fi, GoatCounter (facultatif)
+seed.json        valeurs initiales (relevées à la main le 20/12/2026)
 page.html        gabarit de la page
 style.css        styles
-app.js           graphiques (SVG), survol, clavier
+app.js           graphiques (SVG), survol, toucher, clavier
 build.py         récupère les séries, calcule les écarts, écrit site/index.html
 test_build.py    tests
 netlify.toml     indique à Netlify de publier le dossier site/
@@ -49,11 +50,13 @@ Python 3.10+ suffit, sans dépendance externe. Ouvrir ensuite `site/index.html`.
 
 - **L'échéancier** (`mesures.json`) : une mesure passe de « à vérifier » à « constaté » seulement avec au moins une source (le test `test_verified_measures_have_sources` l'impose).
 - **Les citations de l'accord** : chaque objectif cite le texte et la page du PDF utilisé. Si un objectif est reformulé ou précisé (par exemple la définition de « l'entité I »), mettre à jour `objectifs.json` et les `limites`.
-- **Ajouter un indicateur** : ajouter un bloc dans `objectifs.json` (jeu Eurostat, paramètres isolant une seule série, objectif) et une ligne dans `seed.json`. Le calcul d'écart et le graphique sont génériques.
+- **Ajouter un indicateur** : ajouter un bloc dans `objectifs.json` (jeu Eurostat, paramètres isolant une seule série, thème, objectif de type `seuil_min`, `seuil_max` ou `plafond_depart`, et `format` si ce n'est pas un pourcentage) et une ligne dans `seed.json`. Le calcul d'écart, la tuile et le graphique sont génériques.
 
 ## Limites connues
 
 - Les rythmes « requis » sont des moyennes linéaires calculées par le site, pas une trajectoire officielle.
 - Le solde public d'Eurostat couvre toutes les administrations publiques ; l'accord parle de « l'entité I », non définie dans le texte : la comparaison est indicative.
 - L'agrégat de « pression fiscale » n'est pas précisé : les recettes totales servent de repère.
+- Pour les morts sur les routes, l'accord ne précise pas l'année de référence : 2019 (référence européenne) est retenue, soit une cible de 323 décès ; c'est un choix de lecture, signalé sur la carte.
+- Les engagements sans statistique officielle gratuite exploitable (rail belge, notamment) figurent dans l'échéancier sans courbe.
 - Une série peut être révisée par Eurostat ; la mention « provisoire » des tableaux vient des drapeaux Eurostat.

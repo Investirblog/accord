@@ -72,10 +72,34 @@ class Formatting(unittest.TestCase):
         self.assertEqual(build.date_fr(dt.date(2026, 1, 1)), "1er janvier 2026")
         self.assertEqual(build.date_fr(dt.date(2026, 12, 19)), "19 décembre 2026")
 
+    def test_value_formats(self):
+        pct = {"decimales": 1}
+        nombre = {"decimales": 0, "format": {"type": "nombre", "unite": "décès"}}
+        self.assertEqual(build.val(pct, 72.8), "72,8\u00a0%")
+        self.assertEqual(build.val(nombre, 470), "470\u00a0décès")
+        self.assertEqual(build.val_pretty(pct, 80), "80\u00a0%")
+        self.assertEqual(build.val_pretty(pct, 3.2), "3,2\u00a0%")
+        self.assertEqual(build.delta(pct, 7.2), "7,2\u00a0pts")
+        self.assertEqual(build.delta(nombre, 147), "147\u00a0décès")
+        self.assertEqual(build.rate(pct, 1.8), "+1,8\u00a0pt/an")
+        self.assertEqual(build.rate(nombre, -24.5), "\u221224,5\u00a0décès/an")
 
-IND_EMPLOI = {"id": "emploi", "depart": 2024, "objectif": {"type": "seuil_min", "valeur": 80, "annee": 2029}}
-IND_RECETTES = {"id": "recettes", "depart": 2024, "objectif": {"type": "plafond_depart", "annee": 2029}}
-IND_DETTE = {"id": "dette", "depart": 2024, "objectif": None}
+    def test_plural(self):
+        self.assertEqual(build.plural(1, "adopté"), "adopté")
+        self.assertEqual(build.plural(2, "adopté"), "adoptés")
+        self.assertEqual(build.plural(0, "adopté"), "adopté")
+
+
+IND_EMPLOI = {"id": "emploi", "decimales": 1, "depart": 2024,
+              "objectif": {"type": "seuil_min", "valeur": 80, "annee": 2029}}
+IND_RECETTES = {"id": "recettes", "decimales": 1, "depart": 2024,
+                "objectif": {"type": "plafond_depart", "annee": 2029}}
+IND_DETTE = {"id": "dette", "decimales": 1, "depart": 2024, "objectif": None}
+IND_ROUTES = {"id": "routes", "decimales": 0, "depart": 2024, "reference_annee": 2019,
+              "format": {"type": "nombre", "unite": "décès"},
+              "objectif": {"type": "seuil_max", "valeur": 323, "annee": 2030}}
+IND_INVEST = {"id": "investissement", "decimales": 1, "depart": 2024,
+              "objectif": {"type": "seuil_min", "valeur": 3, "annee": None}}
 
 
 class Derive(unittest.TestCase):
@@ -92,6 +116,30 @@ class Derive(unittest.TestCase):
         self.assertLess(d["ecart"], 0)
         self.assertNotIn("rythme_requis", d)
 
+    def test_seuil_max_dernier_chiffre_egal_au_depart(self):
+        # routes : 2025 pas encore publié, le dernier chiffre est celui de l'année de départ
+        d = build.derive(IND_ROUTES, {"series": {"2019": 646, "2023": 501, "2024": 470}})
+        self.assertEqual(d["ecart"], 147)
+        self.assertEqual(d["annees_restantes"], 6)
+        self.assertEqual(d["rythme_requis"], -24.5)  # il faut descendre : rythme négatif
+        self.assertEqual(d["reference_valeur"], 646)
+        self.assertNotIn("rythme_observe", d)         # un seul point depuis le départ
+        self.assertNotIn("variation_depuis_depart", d)
+
+    def test_seuil_max_atteint(self):
+        d = build.derive(IND_ROUTES, {"series": {"2024": 470, "2027": 300}})
+        self.assertLess(d["ecart"], 0)
+        self.assertNotIn("rythme_requis", d)
+
+    def test_objectif_sans_echeance(self):
+        d = build.derive(IND_INVEST, {"series": {"2024": 3.1, "2025": 3.2}})
+        self.assertEqual(d["ecart"], -0.2)
+        self.assertIsNone(d["annees_restantes"])
+        self.assertNotIn("rythme_requis", d)
+        d = build.derive(IND_INVEST, {"series": {"2024": 2.6, "2025": 2.7}})
+        self.assertEqual(d["ecart"], 0.3)
+        self.assertNotIn("rythme_requis", d)  # sans échéance, pas de rythme à calculer
+
     def test_plafond_depart(self):
         d = build.derive(IND_RECETTES, {"series": {"2024": 49.7, "2025": 49.0}})
         self.assertEqual(d["cible"], 49.7)
@@ -101,6 +149,76 @@ class Derive(unittest.TestCase):
         d = build.derive(IND_DETTE, {"series": {"2024": 103.9, "2025": 107.9}})
         self.assertNotIn("ecart", d)
         self.assertEqual(d["variation_depuis_depart"], 4.0)
+
+    def test_type_inconnu(self):
+        ind = dict(IND_EMPLOI, objectif={"type": "bizarre", "valeur": 1, "annee": 2030})
+        with self.assertRaises(ValueError):
+            build.derive(ind, {"series": {"2024": 1.0, "2025": 2.0}})
+
+
+class Rendering(unittest.TestCase):
+    def test_stats_objectif_atteint(self):
+        d = build.derive(IND_INVEST, {"series": {"2024": 3.1, "2025": 3.2}})
+        html = build.render_stats(IND_INVEST, d)
+        self.assertIn("atteint", html)
+        self.assertIn("marge 0,2\u00a0pt", html)
+        self.assertIn("Départ (2024)", html)
+
+    def test_stats_reference_quand_dernier_chiffre_est_le_depart(self):
+        d = build.derive(IND_ROUTES, {"series": {"2019": 646, "2024": 470}})
+        html = build.render_stats(IND_ROUTES, d)
+        self.assertIn("Référence (2019)", html)
+        self.assertIn("646\u00a0décès", html)
+        self.assertIn("Reste à parcourir", html)
+        self.assertIn("147\u00a0décès", html)
+
+    def test_pace_negative_for_seuil_max(self):
+        d = build.derive(IND_ROUTES, {"series": {"2019": 646, "2024": 470}})
+        self.assertIn("\u221224,5\u00a0décès/an", build.render_pace(IND_ROUTES, d))
+        d = build.derive(IND_INVEST, {"series": {"2024": 2.6, "2025": 2.7}})
+        self.assertEqual(build.render_pace(IND_INVEST, d), "")
+
+    def test_objective_labels(self):
+        d = build.derive(IND_EMPLOI, {"series": {"2024": 72.3, "2025": 72.8}})
+        self.assertEqual(build.objective_label(IND_EMPLOI, d), "Objectif : 80\u00a0% en 2029")
+        d = build.derive(IND_INVEST, {"series": {"2024": 3.1, "2025": 3.2}})
+        self.assertEqual(build.objective_label(IND_INVEST, d), "Objectif : 3\u00a0% (sans échéance)")
+        d = build.derive(IND_RECETTES, {"series": {"2024": 49.7, "2025": 49.0}})
+        self.assertEqual(build.objective_label(IND_RECETTES, d), "Niveau de 2024 : 49,7\u00a0%")
+
+    def test_measure_states(self):
+        today = dt.date(2026, 12, 20)
+        st = lambda **kw: build.mesure_state(kw, today)
+        self.assertEqual(st(statut="constate"), "constate")
+        self.assertEqual(st(statut="adopte", echeance="2027-01-01"), "adopte")
+        self.assertEqual(st(statut="voir_carte"), "carte")
+        self.assertEqual(st(statut="a_verifier", echeance=None), "sans_date")
+        self.assertEqual(st(statut="a_verifier", echeance="2026-12-31"), "avenir")
+        self.assertEqual(st(statut="a_verifier", echeance="2026-01-01"), "passee")
+
+    def test_measures_without_date_sort_last(self):
+        cfg = {"mesures": [
+            {"id": "b", "titre": "B", "page": "p. 1", "echeance": None, "echeance_texte": "sans date", "statut": "a_verifier"},
+            {"id": "a", "titre": "A", "page": "p. 2", "echeance": "2027-01-01", "echeance_texte": "1er janvier 2027", "statut": "a_verifier"},
+        ]}
+        table, counts = build.render_mesures(cfg, dt.date(2026, 12, 20))
+        self.assertLess(table.index('id="m-a"'), table.index('id="m-b"'))
+        self.assertEqual(counts["sans_date"], 1)
+        self.assertEqual(counts["avenir"], 1)
+
+    def test_summary_sentence(self):
+        counts = {"constate": 3, "adopte": 2}
+        self.assertEqual(build.mesures_resume(counts, 24, "20 décembre 2026"),
+                         "3 engagements constatés et 2 adoptés mais pas encore appliqués sur 24 listés, "
+                         "statuts vérifiés le 20 décembre 2026.")
+        counts = {"constate": 1, "adopte": 0}
+        self.assertEqual(build.mesures_resume(counts, 5, "1er janvier 2027"),
+                         "1 engagement constaté sur 5 listés, statuts vérifiés le 1er janvier 2027.")
+
+    def test_sparkline_is_fixed_size_and_ends_on_last_point(self):
+        svg = build.sparkline({"series": {"2023": 1.0, "2024": 2.0, "2025": 1.5}})
+        self.assertIn('viewBox="0 0 132 34"', svg)
+        self.assertEqual(svg.count("<circle"), 1)
 
 
 class Fallbacks(unittest.TestCase):
@@ -179,18 +297,44 @@ class Config(unittest.TestCase):
             series = self.seed["indicateurs"][ind["id"]]["series"]
             self.assertTrue(all(int(y) >= self.obj["depuis"] for y in series), ind["id"])
             self.assertIn(str(ind["depart"]), series, ind["id"])
+            if ind.get("reference_annee"):
+                self.assertIn(str(ind["reference_annee"]), series, ind["id"])
+
+    def test_indicators_are_well_formed(self):
+        themes = {t["id"] for t in self.obj["themes"]}
+        ids = [i["id"] for i in self.obj["indicateurs"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        for ind in self.obj["indicateurs"]:
+            self.assertIn(ind["theme"], themes, ind["id"])
+            self.assertIn(ind.get("format", {"type": "pct"})["type"], ("pct", "nombre"), ind["id"])
+            if ind.get("format", {}).get("type") == "nombre":
+                self.assertTrue(ind["format"]["unite"], ind["id"])
+            if ind["objectif"]:
+                self.assertIn(ind["objectif"]["type"], ("seuil_min", "seuil_max", "plafond_depart"), ind["id"])
+            else:
+                self.assertTrue(ind.get("contexte"), ind["id"])  # sans objectif : carte de contexte
 
     def test_every_objective_has_a_page_and_quote(self):
         for ind in self.obj["indicateurs"]:
             if ind["objectif"]:
                 self.assertTrue(ind["objectif"]["page"].startswith("p. "))
                 self.assertTrue(ind["objectif"]["citation"])
+                self.assertLess(len(ind["objectif"]["citation"].split()), 16)  # citations courtes
 
     def test_verified_measures_have_sources(self):
         for m in self.mes["mesures"]:
-            if m["statut"] == "constate":
+            if m["statut"] in ("constate", "adopte"):
                 self.assertTrue(m["sources"], m["id"])
                 self.assertTrue(all(s["url"].startswith("https://") for s in m["sources"]), m["id"])
+
+    def test_measures_are_well_formed(self):
+        statuts = {"constate", "adopte", "a_verifier", "voir_carte"}
+        for m in self.mes["mesures"]:
+            self.assertIn(m["statut"], statuts, m["id"])
+            self.assertTrue(m["page"].startswith("p. "), m["id"])
+            self.assertTrue(m["echeance_texte"], m["id"])
+            if m.get("echeance"):
+                dt.date.fromisoformat(m["echeance"])
 
     def test_measure_ids_unique_and_anchors_exist(self):
         ids = [m["id"] for m in self.mes["mesures"]]
@@ -200,21 +344,49 @@ class Config(unittest.TestCase):
             if m["statut"] == "voir_carte":
                 self.assertIn(m["ancre"], cards)
 
+    def test_site_config_has_brand_and_title(self):
+        site = build.load_json(ROOT / "site.json")
+        for key in ("marque", "titre", "sous_titre", "editeur"):
+            self.assertTrue(site[key], key)
+
 
 class FullBuild(unittest.TestCase):
     def test_offline_build_is_complete(self):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
-            rc = build.main(["--offline", "--today", "2026-12-19", "--out", tmp])
+            rc = build.main(["--offline", "--today", "2026-12-19", "--out", tmp, "--cache", str(Path(tmp) / "pas-de-cache.json")])
             self.assertEqual(rc, 0)
             page = (Path(tmp) / "index.html").read_text(encoding="utf-8")
             data = json.loads((Path(tmp) / "data.json").read_text(encoding="utf-8"))
         self.assertNotIn("%%", page)  # aucun gabarit non remplacé
-        for needle in ("72,8\u00a0%", "80\u00a0%", "\u22125,2\u00a0%", "49,0\u00a0%", "107,9\u00a0%", "1,8\u00a0pt/an"):
+        needles = (
+            "GovMonitor", "72,8\u00a0%", "80\u00a0%", "\u22125,2\u00a0%", "49,0\u00a0%", "107,9\u00a0%",
+            "1,8\u00a0pt/an", "3,2\u00a0%", "470\u00a0décès", "147\u00a0décès", "\u221224,5\u00a0décès/an",
+            "Objectif : 323\u00a0décès en 2030", "Référence (2019)", "atteint",
+        )
+        for needle in needles:
             self.assertIn(needle, page)
-        for anchor in ('id="emploi"', 'id="deficit"', 'id="recettes"', 'id="dette"', 'href="#emploi"', 'href="#deficit"'):
-            self.assertIn(anchor, page)
+        for key in ("emploi", "deficit", "recettes", "investissement", "routes", "dette"):
+            self.assertIn(f'id="{key}"', page)   # carte
+            self.assertIn(f'href="#{key}"', page)  # tuile de la vue d'ensemble
+        self.assertEqual(page.count('class="spark"'), 6)
         self.assertEqual(data["indicateurs"]["emploi"]["origine"], "seed")
+        self.assertEqual(data["indicateurs"]["routes"]["calculs"]["ecart"], 147)
+
+    def test_payload_for_charts(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            build.main(["--offline", "--today", "2026-12-19", "--out", tmp, "--cache", str(Path(tmp) / "pas-de-cache.json")])
+            page = (Path(tmp) / "index.html").read_text(encoding="utf-8")
+        raw = page.split('id="data">', 1)[1].split("</script>", 1)[0]
+        payload = json.loads(raw)
+        by_id = {i["id"]: i for i in payload["indicateurs"]}
+        self.assertEqual(by_id["routes"]["format"], {"type": "nombre", "unite": "décès"})
+        self.assertEqual(by_id["routes"]["objectif"]["valeur"], 323)
+        self.assertEqual(by_id["recettes"]["objectif"]["libelle_ecart"], "Écart au niveau de départ")
+        self.assertEqual(by_id["emploi"]["objectif"]["libelle_ecart"], "Écart à l'objectif")
+        self.assertIsNone(by_id["dette"]["objectif"])
+        self.assertEqual(by_id["emploi"]["serie"][-1][:2], [2025, 72.8])
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 {
-  "verifie_le": "2026-12-19",
+  "verifie_le": "2026-12-20",
   "mesures": [
     {
       "id": "plus-values",
@@ -10,9 +10,18 @@
       "statut": "constate",
       "resume": "Loi adoptée par le Parlement le 3 avril 2026, applicable aux plus-values réalisées depuis le 1er janvier 2026. Les intermédiaires financiers retiennent la taxe à partir du 1er juin 2026.",
       "sources": [
-        {"titre": "KPMG", "url": "https://kpmg.com/be/fr/insights/my-tax-compass/people-services-insights/la-belgique-adopte-la-taxe-sur-les-plus-values-sur-actifs-financ.html"},
-        {"titre": "SPF Finances", "url": "https://fin.belgium.be/fr/particuliers/declaration-impot/revenus/taxe-plus-values"},
-        {"titre": "Securex", "url": "https://www.securex.be/fr/lex4you/employeur/actualites/nouvel-impot-sur-les-plus-values-a-compter-du-1er-janvier-2026"}
+        {
+          "titre": "KPMG",
+          "url": "https://kpmg.com/be/fr/insights/my-tax-compass/people-services-insights/la-belgique-adopte-la-taxe-sur-les-plus-values-sur-actifs-financ.html"
+        },
+        {
+          "titre": "SPF Finances",
+          "url": "https://fin.belgium.be/fr/particuliers/declaration-impot/revenus/taxe-plus-values"
+        },
+        {
+          "titre": "Securex",
+          "url": "https://www.securex.be/fr/lex4you/employeur/actualites/nouvel-impot-sur-les-plus-values-a-compter-du-1er-janvier-2026"
+        }
       ]
     },
     {
@@ -24,8 +33,14 @@
       "statut": "constate",
       "resume": "Mise en œuvre progressive, par vagues. Une vague d'exclusions a eu lieu le 1er avril 2026, selon BX1. Le calendrier complet s'étend plus loin que 2026.",
       "sources": [
-        {"titre": "BX1", "url": "https://bx1.be/categories/news/chomage-salaire-minimum-lez-quartier-nord-ce-qui-change-ou-non-le-1er-avril/"},
-        {"titre": "Paris Match", "url": "https://www.parismatch.be/actualites/societe/2026/04/01/salaires-en-hausse-tarifs-sociaux-pour-le-gaz-et-lelectricite-presence-militaire-tout-ce-qui-change-ce-1er-avril-2026-en-belgique-7TE3CD3R4VBZXF6S2LB6KKFHK4/"}
+        {
+          "titre": "BX1",
+          "url": "https://bx1.be/categories/news/chomage-salaire-minimum-lez-quartier-nord-ce-qui-change-ou-non-le-1er-avril/"
+        },
+        {
+          "titre": "Paris Match",
+          "url": "https://www.parismatch.be/actualites/societe/2026/04/01/salaires-en-hausse-tarifs-sociaux-pour-le-gaz-et-lelectricite-presence-militaire-tout-ce-qui-change-ce-1er-avril-2026-en-belgique-7TE3CD3R4VBZXF6S2LB6KKFHK4/"
+        }
       ]
     },
     {
@@ -37,8 +52,14 @@
       "statut": "constate",
       "resume": "En vigueur : le revenu minimum garanti passe à 2 189,81 € bruts par mois. Cette étape découle aussi d'un accord interprofessionnel de 2021 ; selon le cabinet de l'Emploi, les employeurs sont compensés intégralement.",
       "sources": [
-        {"titre": "Securex", "url": "https://www.securex.be/fr/lex4you/employeur/actualites/le-rmmmg-augmente-au-1er-avril-2026"},
-        {"titre": "BX1", "url": "https://bx1.be/?p=764756"}
+        {
+          "titre": "Securex",
+          "url": "https://www.securex.be/fr/lex4you/employeur/actualites/le-rmmmg-augmente-au-1er-avril-2026"
+        },
+        {
+          "titre": "BX1",
+          "url": "https://bx1.be/?p=764756"
+        }
       ]
     },
     {
@@ -77,9 +98,22 @@
       "echeance_texte": "1er janvier 2027",
       "titre": "Retraite anticipée : 42 ans de carrière, à partir de 60 ans",
       "page": "p. 53",
-      "statut": "a_verifier",
-      "resume": "",
-      "sources": []
+      "statut": "adopte",
+      "resume": "Prévue dans la réforme des pensions, adoptée par la Chambre dans la nuit du 28 au 29 mai 2026 (majorité contre opposition). Selon le Service fédéral des Pensions, la réforme ne pourrait avoir d'effet pour les personnes qui peuvent déjà partir qu'à partir du 1er janvier 2027.",
+      "sources": [
+        {
+          "titre": "RTBF",
+          "url": "https://www.rtbf.be/article/la-chambre-adopte-la-reforme-des-pensions-un-des-chantiers-phares-de-la-coalition-arizona-11731605"
+        },
+        {
+          "titre": "BX1",
+          "url": "https://bx1.be/?p=815467"
+        },
+        {
+          "titre": "Service fédéral des Pensions",
+          "url": "https://www.sfpd.fgov.be/media/files/3500/20260309_r%C3%A9forme-des-pensions_quelle-influence-sur-mypensionbe-et-sur-l-offre-de-service-du-sfp.pdf"
+        }
+      ]
     },
     {
       "id": "taxe-digitale",
@@ -131,6 +165,146 @@
       "statut": "voir_carte",
       "ancre": "deficit",
       "resume": "Suivi par l'indicateur ci-dessus, avec un périmètre différent.",
+      "sources": []
+    },
+    {
+      "id": "defense-fonds",
+      "echeance": "2025-12-31",
+      "echeance_texte": "31 décembre 2025 au plus tard",
+      "titre": "Fonds de défense : première tranche",
+      "page": "p. 9",
+      "statut": "a_verifier",
+      "resume": "La société SFPIM Defence a été créée par arrêté royal du 28 juillet 2025, et le conseil des ministres s'est prononcé le 3 avril 2026 sur les moyens et participations transférés au fonds. Reste à vérifier si la première tranche a bien été versée avant fin 2025.",
+      "sources": [
+        {
+          "titre": "news.belgium.be (SFPIM Defence)",
+          "url": "https://news.belgium.be/fr/node/43474/pdf"
+        },
+        {
+          "titre": "La Libre (3 avril 2026)",
+          "url": "https://www.lalibre.be/dernieres-depeches/2026/04/03/accord-au-conseil-des-ministres-sur-les-moyens-du-fonds-defense-IN6NPRVINBDMJNIY6EOYPSYYUY/"
+        }
+      ]
+    },
+    {
+      "id": "malus-pension",
+      "echeance": "2026-01-01",
+      "echeance_texte": "à partir de 2026 (accord) ; 2027 (loi)",
+      "titre": "Bonus-malus pension : 2 % par année d'anticipation jusqu'en 2030, 4 % jusqu'en 2040, puis 5 %",
+      "page": "p. 51",
+      "statut": "adopte",
+      "resume": "Inscrit dans la réforme des pensions adoptée le 29 mai 2026. Le malus ne s'applique pas en 2026 comme le prévoyait l'accord : le ministre des Pensions a indiqué que l'essentiel des mesures n'entrerait en vigueur qu'en 2027.",
+      "sources": [
+        {
+          "titre": "RTBF",
+          "url": "https://www.rtbf.be/article/la-chambre-adopte-la-reforme-des-pensions-un-des-chantiers-phares-de-la-coalition-arizona-11731605"
+        },
+        {
+          "titre": "BX1 (entrée en vigueur)",
+          "url": "https://bx1.be/?p=786074"
+        }
+      ]
+    },
+    {
+      "id": "commissions-paritaires",
+      "echeance": "2027-01-01",
+      "echeance_texte": "1er janvier 2027 au plus tard",
+      "titre": "Réduction du nombre de commissions paritaires",
+      "page": "p. 25",
+      "statut": "a_verifier",
+      "resume": "",
+      "sources": []
+    },
+    {
+      "id": "periodes-assimilees",
+      "echeance": "2027-01-01",
+      "echeance_texte": "à partir du 1er janvier 2027",
+      "titre": "Pension : périodes assimilées plafonnées à 40 % de la carrière, puis 20 % en 2031",
+      "page": "p. 52",
+      "statut": "a_verifier",
+      "resume": "",
+      "sources": []
+    },
+    {
+      "id": "internet-1gb",
+      "echeance": "2030-12-31",
+      "echeance_texte": "2030",
+      "titre": "Internet à plus de 1 Gb/s pour toutes les entreprises",
+      "page": "p. 66",
+      "statut": "a_verifier",
+      "resume": "",
+      "sources": []
+    },
+    {
+      "id": "quotient-conjugal",
+      "echeance": "2029-12-31",
+      "echeance_texte": "d'ici 2029",
+      "titre": "Quotient conjugal réduit de moitié pour les non-retraités",
+      "page": "p. 41",
+      "statut": "a_verifier",
+      "resume": "",
+      "sources": []
+    },
+    {
+      "id": "pension-complementaire",
+      "echeance": "2035-12-31",
+      "echeance_texte": "d'ici 2035",
+      "titre": "Pension complémentaire : contribution patronale d'au moins 3 %",
+      "page": "p. 53",
+      "statut": "a_verifier",
+      "resume": "",
+      "sources": []
+    },
+    {
+      "id": "objectif-routes",
+      "echeance": "2030-12-31",
+      "echeance_texte": "2030",
+      "titre": "Réduire de moitié le nombre de morts sur les routes",
+      "page": "p. 103",
+      "statut": "voir_carte",
+      "ancre": "routes",
+      "resume": "Suivi par l'indicateur ci-dessus (année de référence non précisée par l'accord).",
+      "sources": []
+    },
+    {
+      "id": "fret-ferroviaire",
+      "echeance": "2030-12-31",
+      "echeance_texte": "2030",
+      "titre": "Fret ferroviaire : doubler le volume",
+      "page": "p. 106",
+      "statut": "a_verifier",
+      "resume": "Pas suivi sur ce site : Eurostat marque confidentielles les données belges de transport ferroviaire.",
+      "sources": []
+    },
+    {
+      "id": "objectif-investissement",
+      "echeance": null,
+      "echeance_texte": "pas d'échéance précisée",
+      "titre": "Investissements publics : norme annuelle de 3 % du PIB",
+      "page": "p. 66",
+      "statut": "voir_carte",
+      "ancre": "investissement",
+      "resume": "Suivi par l'indicateur ci-dessus, avec un périmètre différent.",
+      "sources": []
+    },
+    {
+      "id": "rail-voyageurs",
+      "echeance": null,
+      "echeance_texte": "pas d'échéance précisée",
+      "titre": "Rail : +30 % de voyageurs, ponctualité supérieure à 90 %",
+      "page": "p. 104",
+      "statut": "a_verifier",
+      "resume": "Pas suivi sur ce site : les chiffres relèvent de la SNCB et d'Infrabel, pas d'Eurostat.",
+      "sources": []
+    },
+    {
+      "id": "nucleaire",
+      "echeance": null,
+      "echeance_texte": "pas d'échéance précisée",
+      "titre": "Nucléaire : part de 4 gigawatts dans le mix électrique",
+      "page": "p. 89",
+      "statut": "a_verifier",
+      "resume": "Le texte ne précise ni échéance, ni s'il s'agit de maintenir la capacité existante ou d'en construire. Pas suivi sur ce site.",
       "sources": []
     }
   ]

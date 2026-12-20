@@ -4,31 +4,56 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>%%TITLE%%</title>
+<title>%%BRAND%% — %%TITLE%%</title>
 <meta name="description" content="%%DESCRIPTION%%">
+<meta property="og:title" content="%%BRAND%% — %%TITLE%%">
+<meta property="og:description" content="%%DESCRIPTION%%">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23191919'/%3E%3Crect x='6' y='17' width='5' height='9' rx='1.5' fill='%23338ced'/%3E%3Crect x='13.5' y='11' width='5' height='15' rx='1.5' fill='%23e76624'/%3E%3Crect x='21' y='6' width='5' height='20' rx='1.5' fill='%2300a888'/%3E%3C/svg%3E">
 <style>%%CSS%%</style>
 </head>
 <body>
 <header class="top">
   <div class="wrap">
-    <p class="kicker">Politique fédérale belge</p>
+    <div class="bar">
+      <a class="brand" href="#" aria-label="%%BRAND%%, haut de page">
+        <svg class="logo" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <rect width="32" height="32" rx="8" class="logo-bg"/>
+          <rect x="6" y="17" width="5" height="9" rx="1.5" class="lg-1"/>
+          <rect x="13.5" y="11" width="5" height="15" rx="1.5" class="lg-2"/>
+          <rect x="21" y="6" width="5" height="20" rx="1.5" class="lg-3"/>
+        </svg>
+        <span>%%BRAND%%</span>
+      </a>
+      <nav aria-label="Sections">
+        <a href="#objectifs">Objectifs</a>
+        <a href="#echeancier">Échéancier</a>
+        <a href="#methode">Méthode</a>
+      </nav>
+    </div>
+    <p class="kicker">Gouvernement fédéral belge · accord de coalition du 31 janvier 2025</p>
     <h1>%%TITLE%%</h1>
     <p class="lede">%%SUBTITLE%%</p>
-    <p class="neutral">Ce site ne juge pas l'action du gouvernement. Il met en regard des objectifs écrits dans l'accord de coalition et des statistiques officielles, avec leurs sources et leurs limites. Un écart n'est pas un verdict : voir <a href="#methode">Méthode et limites</a>.</p>
+    <ul class="hero-stats">%%HERO_STATS%%</ul>
+    <p class="neutral">Ce site ne juge pas l'action du gouvernement. Il met en regard des objectifs écrits dans l'accord et des statistiques officielles, avec leurs sources et leurs limites. Un écart n'est pas un verdict : voir <a href="#methode">Méthode et limites</a>.</p>
     <p class="maj">Dernière mise à jour du site : %%MAJ%%</p>
   </div>
 </header>
 
 <main class="wrap">
-  <section aria-labelledby="h-objectifs">
-    <h2 id="h-objectifs">Les objectifs chiffrés</h2>
-    <p class="intro">Trois engagements de l'accord peuvent être comparés à une série statistique publique. Chaque carte donne l'objectif, le point de départ, le dernier chiffre connu et le périmètre de la comparaison. La dette publique, qui n'a pas d'objectif chiffré dans l'accord, figure en dernier pour situer le contexte.</p>
+  <section aria-labelledby="h-glance">
+    <h2 id="h-glance">En un coup d'œil</h2>
+    <div class="tiles">%%TILES%%</div>
+  </section>
+
+  <section aria-labelledby="h-objectifs" id="objectifs">
+    <h2 id="h-objectifs">Les objectifs chiffrés, un par un</h2>
+    <p class="intro">Ces engagements de l'accord peuvent être comparés à une série statistique publique. Chaque carte donne l'objectif, le point de départ, le dernier chiffre connu et le périmètre de la comparaison. La dette publique, sans objectif chiffré dans l'accord, figure en dernier pour le contexte.</p>
     <div class="grid">%%CARDS_MAIN%%</div>
   </section>
 
   <section aria-labelledby="h-echeancier" id="echeancier">
     <h2 id="h-echeancier">Échéancier des engagements</h2>
-    <p class="intro">%%MESURES_RESUME%% Les autres engagements sont listés avec leur échéance, sans conclusion tant qu'ils n'ont pas été vérifiés.</p>
+    <p class="intro">%%MESURES_RESUME%% Contrairement aux objectifs ci-dessus, ces mesures ne se suivent pas avec une statistique : ce sont des décisions datées, vérifiées une par une sur des sources citées. Tant qu'une mesure n'est pas vérifiée, aucune conclusion n'est affichée.</p>
     %%MESURES%%
   </section>
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Génère la page « L'accord de gouvernement en chiffres ».
+"""Génère la page « GovMonitor — L'accord Arizona à l'épreuve des chiffres ».
 
 Principe : récupérer les séries officielles (API Eurostat), les mettre en regard
-des objectifs chiffrés de l'accord (objectifs.json) et écrire une page
-HTML autonome dans site/ (aucune dépendance externe : bibliothèque standard).
+des objectifs chiffrés de l'accord (objectifs.json) et écrire une page HTML
+autonome dans site/ (aucune dépendance externe : bibliothèque standard).
 
 Ordre de repli si l'API est injoignable : dernier jeu valide (cache.json),
 puis valeurs initiales (seed.json). L'origine de chaque série est affichée.
@@ -30,7 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 API = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/"
 BROWSER = "https://ec.europa.eu/eurostat/databrowser/view/{jeu}/default/table?lang=fr"
-UA = "accord-en-chiffres/1.0 (script de build)"
+UA = "govmonitor/1.1 (script de build)"
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
         "août", "septembre", "octobre", "novembre", "décembre"]
 MOINS = "\u2212"
@@ -186,32 +186,83 @@ def parse_iso(text: str | None) -> dt.date | None:
     return dt.date.fromisoformat(text) if text else None
 
 
+def plural(n: int, singulier: str, pluriel: str | None = None) -> str:
+    return singulier if n <= 1 else (pluriel or singulier + "s")
+
+
+# Formats de valeur : « pct » (en % du PIB ou de la population) ou « nombre » (avec unité).
+
+def fmt_of(ind: dict) -> dict:
+    return ind.get("format") or {"type": "pct"}
+
+
+def val(ind: dict, x: float, dec: int | None = None, signed: bool = False) -> str:
+    dec = ind["decimales"] if dec is None else dec
+    f = fmt_of(ind)
+    if f["type"] == "nombre":
+        return f"{num(x, dec, signed)}{NBSP}{f['unite']}"
+    return pct(x, dec, signed)
+
+
+def val_pretty(ind: dict, x: float) -> str:
+    """Valeur sans décimale inutile (objectifs ronds : 80 %, 323 décès)."""
+    return val(ind, x, dec=0 if round(x) == x else ind["decimales"])
+
+
+def delta(ind: dict, x: float, signed: bool = False) -> str:
+    f = fmt_of(ind)
+    dec = ind["decimales"]
+    if f["type"] == "nombre":
+        return f"{num(x, dec, signed)}{NBSP}{f['unite']}"
+    return pts(x, dec, signed)
+
+
+def rate(ind: dict, x: float) -> str:
+    f = fmt_of(ind)
+    if f["type"] == "nombre":
+        return f"{num(x, 1, True)}{NBSP}{f['unite']}/an"
+    return f"{num(x, 1, True)}{NBSP}pt/an"
+
+
 # --------------------------------------------------------------------------
 # Calculs dérivés
 # --------------------------------------------------------------------------
 
 def derive(ind: dict, entry: dict) -> dict:
+    """Écarts et rythmes. « ecart » > 0 signifie qu'il reste du chemin à parcourir."""
     series = {int(k): v for k, v in entry["series"].items()}
     last_year = max(series)
     last = series[last_year]
     depart = ind.get("depart")
     out = {"derniere_annee": last_year, "derniere_valeur": last}
+    ref = ind.get("reference_annee")
+    if ref in series:
+        out["reference_valeur"] = series[ref]
     if depart in series:
         out["depart_valeur"] = series[depart]
-        out["variation_depuis_depart"] = round(last - series[depart], 2)
         if last_year > depart:
+            out["variation_depuis_depart"] = round(last - series[depart], 2)
             out["rythme_observe"] = round((last - series[depart]) / (last_year - depart), 2)
     obj = ind.get("objectif")
     if not obj:
         return out
-    if obj["type"] == "seuil_min":
-        ecart = round(obj["valeur"] - last, 2)  # > 0 : reste à parcourir
-        restantes = obj["annee"] - last_year
-        out.update(cible=obj["valeur"], ecart=ecart, annees_restantes=restantes)
-        if ecart > 0 and restantes > 0:
-            out["rythme_requis"] = round(ecart / restantes, 2)
-    elif obj["type"] == "plafond_depart" and depart in series:
-        out.update(cible=series[depart], ecart=round(last - series[depart], 2))
+    kind = obj["type"]
+    if kind == "plafond_depart":
+        if depart in series:
+            out.update(cible=series[depart], ecart=round(last - series[depart], 2))
+        return out
+    annee = obj.get("annee")
+    restantes = (annee - last_year) if annee else None
+    if kind == "seuil_min":      # il faut atteindre au moins la valeur
+        ecart = round(obj["valeur"] - last, 2)
+    elif kind == "seuil_max":    # il faut descendre au plus à la valeur
+        ecart = round(last - obj["valeur"], 2)
+    else:
+        raise ValueError(f"type d'objectif inconnu : {kind}")
+    out.update(cible=obj["valeur"], ecart=ecart, annees_restantes=restantes)
+    if ecart > 0 and restantes and restantes > 0:
+        step = ecart / restantes
+        out["rythme_requis"] = round(step if kind == "seuil_min" else -step, 2)
     return out
 
 
@@ -223,69 +274,77 @@ def objective_label(ind: dict, derived: dict) -> str | None:
     obj = ind.get("objectif")
     if not obj:
         return None
-    if obj["type"] == "seuil_min":
-        return f"Objectif : {pct(obj['valeur'], 0)} en {obj['annee']}"
-    return f"Niveau de {ind['depart']} : {pct(derived['cible'])}"
+    if obj["type"] == "plafond_depart":
+        return f"Niveau de {ind['depart']} : {val(ind, derived['cible'])}"
+    quand = f" en {obj['annee']}" if obj.get("annee") else " (sans échéance)"
+    return f"Objectif : {val_pretty(ind, obj['valeur'])}{quand}"
 
 
-def render_chart_key(ind: dict) -> str:
+def theme_name(objectifs: dict, theme_id: str) -> str:
+    for t in objectifs["themes"]:
+        if t["id"] == theme_id:
+            return t["nom"]
+    return theme_id
+
+
+def render_chart_key(ind: dict, derived: dict) -> str:
     items = ['<span class="k k-dot"></span>Dernier chiffre']
-    if ind.get("depart"):
+    if ind.get("depart") and derived["derniere_annee"] > ind["depart"]:
         items.append(f'<span class="k k-ring"></span>Départ ({ind["depart"]})')
     obj = ind.get("objectif")
     if obj:
-        name = "Objectif" if obj["type"] == "seuil_min" else f"Niveau de départ ({ind['depart']})"
+        name = "Objectif" if obj["type"] != "plafond_depart" else f"Niveau de départ ({ind['depart']})"
         items.append(f'<span class="k k-dash"></span>{esc(name)}')
     return '<p class="key">' + " ".join(f"<span>{i}</span>" for i in items) + "</p>"
 
 
 def render_stats(ind: dict, derived: dict) -> str:
-    dec = ind["decimales"]
     obj = ind.get("objectif")
     cells = []
-    if "depart_valeur" in derived:
-        cells.append((f"Départ ({ind['depart']})", pct(derived["depart_valeur"], dec)))
-    cells.append((f"Dernier chiffre ({derived['derniere_annee']})", pct(derived["derniere_valeur"], dec)))
-    if obj and obj["type"] == "seuil_min":
+    if "variation_depuis_depart" in derived or "reference_valeur" not in derived:
+        if "depart_valeur" in derived:
+            cells.append((f"Départ ({ind['depart']})", val(ind, derived["depart_valeur"])))
+    else:
+        cells.append((f"Référence ({ind['reference_annee']})", val(ind, derived["reference_valeur"])))
+    cells.append((f"Dernier chiffre ({derived['derniere_annee']})", val(ind, derived["derniere_valeur"])))
+    if obj and obj["type"] in ("seuil_min", "seuil_max"):
         ecart = derived["ecart"]
         if ecart > 0:
-            cells.append(("Reste à parcourir", pts(ecart, dec)))
+            cells.append(("Reste à parcourir", delta(ind, ecart)))
         else:
-            cells.append(("Objectif", f"atteint (+{num(abs(ecart), dec)}{NBSP}pt)"))
+            cells.append((f"Objectif · marge {delta(ind, abs(ecart))}", "atteint"))
     elif obj and obj["type"] == "plafond_depart":
-        cells.append(("Écart au niveau de départ", pts(derived["ecart"], dec, signed=True)))
+        cells.append(("Écart au niveau de départ", delta(ind, derived["ecart"], signed=True)))
     elif "variation_depuis_depart" in derived:
-        cells.append((f"Variation depuis {ind['depart']}", pts(derived["variation_depuis_depart"], dec, signed=True)))
+        cells.append((f"Variation depuis {ind['depart']}", delta(ind, derived["variation_depuis_depart"], signed=True)))
     body = "".join(f"<div><dt>{esc(k)}</dt><dd>{v}</dd></div>" for k, v in cells)
     return f'<dl class="stats">{body}</dl>'
 
 
 def render_pace(ind: dict, derived: dict) -> str:
     obj = ind.get("objectif")
-    if not obj or obj["type"] != "seuil_min":
+    if not obj or obj["type"] not in ("seuil_min", "seuil_max") or not obj.get("annee"):
         return ""
     parts = []
     if "rythme_requis" in derived:
-        sign = "+" if obj["valeur"] >= derived["derniere_valeur"] else ""
         parts.append(
             f"Rythme requis à partir de {derived['derniere_annee']} : "
-            f"<strong>{sign}{num(derived['rythme_requis'], 1)}{NBSP}pt/an</strong> "
+            f"<strong>{rate(ind, derived['rythme_requis'])}</strong> "
             f"(moyenne linéaire jusqu'en {obj['annee']})"
         )
     if "rythme_observe" in derived:
         parts.append(
             f"Rythme observé depuis {ind['depart']} : "
-            f"<strong>{num(derived['rythme_observe'], 1, signed=True)}{NBSP}pt/an</strong>"
+            f"<strong>{rate(ind, derived['rythme_observe'])}</strong>"
         )
     return f'<p class="pace">{" · ".join(parts)}</p>' if parts else ""
 
 
 def render_table(ind: dict, entry: dict) -> str:
-    dec = ind["decimales"]
     rows = []
     for year in sorted(entry["series"], key=int):
         remark = flag_text(entry.get("flags", {}).get(year, ""))
-        rows.append(f"<tr><th scope=\"row\">{year}</th><td>{pct(entry['series'][year], dec)}</td><td>{esc(remark)}</td></tr>")
+        rows.append(f"<tr><th scope=\"row\">{year}</th><td>{val(ind, entry['series'][year])}</td><td>{esc(remark)}</td></tr>")
     return (
         '<details class="table-view"><summary>Voir les données</summary>'
         '<div class="table-scroll"><table><thead><tr><th>Année</th><th>Valeur</th><th>Remarque</th></tr></thead>'
@@ -307,15 +366,14 @@ def origin_note(entry: dict) -> str:
 
 
 def chart_aria(ind: dict, entry: dict) -> str:
-    dec = ind["decimales"]
     years = sorted(entry["series"], key=int)
     first, last = years[0], years[-1]
-    text = (f"Graphique en ligne : {ind['titre']}, de {pct(entry['series'][first], dec)} en {first} "
-            f"à {pct(entry['series'][last], dec)} en {last}.")
+    text = (f"Graphique en ligne : {ind['titre']}, de {val(ind, entry['series'][first])} en {first} "
+            f"à {val(ind, entry['series'][last])} en {last}.")
     return text + " Les valeurs figurent dans le tableau « Voir les données »."
 
 
-def render_card(ind: dict, entry: dict, derived: dict) -> str:
+def render_card(ind: dict, entry: dict, derived: dict, objectifs: dict) -> str:
     obj = ind.get("objectif")
     head = ""
     if obj:
@@ -327,43 +385,94 @@ def render_card(ind: dict, entry: dict, derived: dict) -> str:
     limits_html = f'<ul class="limites">{limits}</ul>' if limits else ""
     jeu = ind["source"]["jeu"]
     return f"""
-<article class="card" id="{esc(ind['id'])}">
-  <header><h3>{esc(ind['titre'])}</h3><p class="sub">{esc(ind['sous_titre'])}</p></header>
+<article class="card th-{esc(ind['theme'])}" id="{esc(ind['id'])}">
+  <header><p class="theme-tag"><span class="dot"></span>{esc(theme_name(objectifs, ind['theme']))}</p><h3>{esc(ind['titre'])}</h3><p class="sub">{esc(ind['sous_titre'])}</p></header>
   {head}
   {render_stats(ind, derived)}
   {render_pace(ind, derived)}
   <div class="chart" data-chart="{esc(ind['id'])}" role="group" aria-label="{esc(chart_aria(ind, entry))}"></div>
-  {render_chart_key(ind)}
+  {render_chart_key(ind, derived)}
   {render_table(ind, entry)}
   {limits_html}
   <p class="source">Source : {esc(ind['source']['libelle'])} (<a href="{esc(BROWSER.format(jeu=jeu))}" rel="noopener">{esc(jeu)}</a>) — {esc(origin_note(entry))}.</p>
 </article>"""
 
 
+def sparkline(entry: dict, width: int = 132, height: int = 34, pad: int = 4) -> str:
+    items = sorted(((int(y), v) for y, v in entry["series"].items()))
+    vals = [v for _, v in items]
+    lo, hi = min(vals), max(vals)
+    span = (hi - lo) or 1
+    n = len(items)
+    pts_xy = []
+    for i, (_, v) in enumerate(items):
+        x = pad + i * (width - 2 * pad) / max(n - 1, 1)
+        y = height - pad - (v - lo) / span * (height - 2 * pad)
+        pts_xy.append((x, y))
+    path = " ".join(f"{'M' if i == 0 else 'L'}{x:.1f} {y:.1f}" for i, (x, y) in enumerate(pts_xy))
+    ex, ey = pts_xy[-1]
+    return (f'<svg class="spark" viewBox="0 0 {width} {height}" width="{width}" height="{height}" aria-hidden="true">'
+            f'<path d="{path}" class="spark-line"/><circle cx="{ex:.1f}" cy="{ey:.1f}" r="3.2" class="spark-dot"/></svg>')
+
+
+def tile_goal(ind: dict, d: dict) -> str:
+    obj = ind.get("objectif")
+    if not obj:
+        return "Contexte : pas d'objectif chiffré"
+    if obj["type"] == "plafond_depart":
+        return f"Niveau de {ind['depart']} : {val(ind, d['cible'])} · écart {delta(ind, d['ecart'], signed=True)}"
+    quand = f" en {obj['annee']}" if obj.get("annee") else ""
+    reste = f"reste {delta(ind, d['ecart'])}" if d["ecart"] > 0 else "atteint"
+    return f"Objectif {val_pretty(ind, obj['valeur'])}{quand} · {reste}"
+
+
+def render_tiles(objectifs: dict, data: dict, derived: dict) -> str:
+    out = []
+    ordered = sorted(objectifs["indicateurs"], key=lambda i: bool(i.get("contexte")))
+    for ind in ordered:
+        d, entry = derived[ind["id"]], data[ind["id"]]
+        out.append(
+            f'<a class="tile th-{esc(ind["theme"])}" href="#{esc(ind["id"])}">'
+            f'<p class="theme-tag"><span class="dot"></span>{esc(theme_name(objectifs, ind["theme"]))}</p>'
+            f'<h3>{esc(ind["titre"])}</h3>'
+            f'<p class="big">{val(ind, d["derniere_valeur"])} <span class="when">{d["derniere_annee"]}</span></p>'
+            f'<p class="goal">{tile_goal(ind, d)}</p>'
+            f'{sparkline(entry)}</a>'
+        )
+    return "".join(out)
+
+
 def mesure_state(m: dict, today: dt.date) -> str:
-    if m["statut"] == "constate":
-        return "constate"
+    if m["statut"] in ("constate", "adopte"):
+        return m["statut"]
     if m["statut"] == "voir_carte":
         return "carte"
+    if not m.get("echeance"):
+        return "sans_date"
     return "passee" if parse_iso(m["echeance"]) < today else "avenir"
 
 
-def render_mesures(config: dict, today: dt.date) -> tuple[str, int, int]:
-    mesures = sorted(config["mesures"], key=lambda m: m["echeance"])
-    rows, verified = [], 0
-    for m in mesures:
+CHIPS = {
+    "constate": "✓ Constaté",
+    "adopte": "◐ Adopté · pas encore appliqué",
+    "carte": "↑ Voir l'indicateur",
+    "passee": "? Échéance passée · à vérifier",
+    "avenir": "· À venir",
+    "sans_date": "· Pas d'échéance précisée",
+}
+
+
+def render_mesures(config: dict, today: dt.date) -> tuple[str, dict]:
+    mesures = sorted(enumerate(config["mesures"]),
+                     key=lambda im: (im[1].get("echeance") or "9999-12-31", im[0]))
+    rows, counts = [], {k: 0 for k in CHIPS}
+    for _, m in mesures:
         state = mesure_state(m, today)
-        verified += state == "constate"
-        chip = {
-            "constate": "✓ Constaté",
-            "carte": "↑ Voir l'indicateur",
-            "passee": "? Échéance passée · à vérifier",
-            "avenir": "· À venir",
-        }[state]
+        counts[state] += 1
         if state == "carte":
-            chip = f'<a class="chip" href="#{esc(m["ancre"])}">{chip}</a>'
+            chip = f'<a class="chip chip-{state}" href="#{esc(m["ancre"])}">{CHIPS[state]}</a>'
         else:
-            chip = f'<span class="chip">{chip}</span>'
+            chip = f'<span class="chip chip-{state}">{CHIPS[state]}</span>'
         detail = f'<p class="resume">{esc(m["resume"])}</p>' if m.get("resume") else ""
         sources = ""
         if m.get("sources"):
@@ -376,24 +485,35 @@ def render_mesures(config: dict, today: dt.date) -> tuple[str, int, int]:
         )
     table = ('<div class="table-scroll"><table class="mesures"><thead><tr><th>Échéance</th><th>Engagement</th>'
              f"<th>Statut</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>")
-    return table, verified, len(mesures)
+    return table, counts
+
+
+def mesures_resume(counts: dict, total: int, verifie: str) -> str:
+    c, a = counts["constate"], counts["adopte"]
+    parts = [f"{c} {plural(c, 'engagement constaté', 'engagements constatés')}"]
+    if a:
+        parts.append(f"{a} {plural(a, 'adopté')} mais pas encore appliqué{'s' if a > 1 else ''}")
+    return f"{' et '.join(parts)} sur {total} listés, statuts vérifiés le {verifie}."
 
 
 def render_methode(site: dict, objectifs: dict) -> str:
-    datasets = sorted({(i["source"]["jeu"], i["source"]["libelle"]) for i in objectifs["indicateurs"]})
-    ds = "".join(f'<li><a href="{esc(BROWSER.format(jeu=j))}" rel="noopener">{esc(j)}</a> — {esc(l)}</li>' for j, l in datasets)
+    ds = "".join(
+        f'<li>{esc(i["titre"])} : <a href="{esc(BROWSER.format(jeu=i["source"]["jeu"]))}" rel="noopener">{esc(i["source"]["jeu"])}</a>'
+        f' — {esc(i["source"]["libelle"])}</li>' for i in objectifs["indicateurs"])
     return f"""
 <ul class="methode">
   <li><strong>Point de départ.</strong> 2024 est la dernière année complète avant la législature, qui a débuté début 2025.</li>
   <li><strong>Rythmes requis.</strong> Ce sont des moyennes linéaires calculées par ce site, pas une trajectoire officielle ni une prévision.</li>
   <li><strong>Un écart n'est pas un verdict.</strong> Ces indicateurs dépendent de la conjoncture, des entités fédérées et de décisions antérieures. Le site ne désigne pas de responsable et ne prédit pas si un objectif sera atteint.</li>
-  <li><strong>Périmètres.</strong> Quand l'indicateur ne recouvre pas exactement l'objectif (solde public, recettes), la carte le dit.</li>
+  <li><strong>Périmètres.</strong> Quand l'indicateur ne recouvre pas exactement l'objectif (solde public, recettes, investissements), la carte le dit.</li>
+  <li><strong>Choix de lecture.</strong> Quand l'accord ne précise pas une année de référence ou un agrégat, la carte indique le choix retenu et son effet.</li>
   <li><strong>Mise à jour.</strong> Les séries sont récupérées chaque semaine sur l'API Eurostat. Si elle ne répond pas, le dernier jeu valide est conservé et son origine est indiquée sous chaque graphique.</li>
-  <li><strong>Échéancier.</strong> « Constaté » signifie vérifié sur les sources citées, à la date indiquée. « À vérifier » signifie que le contrôle n'a pas encore été fait : aucune mesure n'est déclarée réalisée sans source.</li>
+  <li><strong>Échéancier.</strong> « Constaté » signifie vérifié sur les sources citées, à la date indiquée. « Adopté » signifie voté mais pas encore appliqué. « À vérifier » signifie que le contrôle n'a pas encore été fait : aucune mesure n'est déclarée réalisée sans source.</li>
+  <li><strong>Ce qui n'est pas suivi.</strong> Les engagements sans statistique officielle gratuite et exploitable (par exemple le rail belge, confidentiel chez Eurostat) apparaissent dans l'échéancier, sans courbe.</li>
 </ul>
 <p class="sources-list"><strong>Texte de l'accord :</strong>
   <a href="{esc(site['accord']['page_officielle'])}" rel="noopener">page officielle</a> ·
-  <a href="{esc(site['accord']['pdf'])}" rel="noopener">PDF utilisé pour les citations</a> (numéros de page du document).</p>
+  <a href="{esc(site['accord']['pdf'])}" rel="noopener">PDF utilisé pour les citations</a> (numéros de page imprimés du document).</p>
 <p class="sources-list"><strong>Données :</strong> Eurostat, réutilisation libre avec mention de la source.</p>
 <ul class="sources-list">{ds}</ul>"""
 
@@ -415,14 +535,16 @@ def js_payload(objectifs: dict, data: dict, derived: dict) -> dict:
         obj = ind.get("objectif")
         chart_obj = None
         if obj:
-            if obj["type"] == "seuil_min":
-                chart_obj = {"valeur": obj["valeur"], "libelle_ecart": "Écart à l'objectif"}
+            d = derived[ind["id"]]
+            if obj["type"] == "plafond_depart":
+                chart_obj = {"valeur": d["cible"], "libelle_ecart": "Écart au niveau de départ"}
             else:
-                chart_obj = {"valeur": derived[ind["id"]]["cible"], "libelle_ecart": "Écart au niveau de départ"}
-            chart_obj["etiquette"] = objective_label(ind, derived[ind["id"]])
+                chart_obj = {"valeur": obj["valeur"], "libelle_ecart": "Écart à l'objectif"}
+            chart_obj["etiquette"] = objective_label(ind, d)
         items.append({
             "id": ind["id"],
             "decimales": ind["decimales"],
+            "format": fmt_of(ind),
             "etendue_min": ind.get("etendue_min", 0),
             "depart": ind.get("depart"),
             "serie": [[int(y), v, flag_text(entry.get("flags", {}).get(y, ""))]
@@ -433,11 +555,22 @@ def js_payload(objectifs: dict, data: dict, derived: dict) -> dict:
     return {"indicateurs": items}
 
 
+def render_hero_stats(objectifs: dict, mesures: dict) -> str:
+    n_obj = sum(1 for i in objectifs["indicateurs"] if i.get("objectif"))
+    n_mes = len(mesures["mesures"])
+    items = [
+        (str(n_obj), plural(n_obj, "objectif chiffré suivi", "objectifs chiffrés suivis")),
+        (str(n_mes), plural(n_mes, "engagement daté listé", "engagements datés listés")),
+        ("1×/semaine", "mise à jour automatique des données"),
+    ]
+    return "".join(f"<li><strong>{esc(a)}</strong><span>{esc(b)}</span></li>" for a, b in items)
+
+
 def render_page(objectifs: dict, mesures: dict, site: dict, data: dict, today: dt.date) -> tuple[str, dict]:
     derived = {ind["id"]: derive(ind, data[ind["id"]]) for ind in objectifs["indicateurs"]}
     ordered = sorted(objectifs["indicateurs"], key=lambda i: bool(i.get("contexte")))  # contexte en dernier
-    cards_main = "".join(render_card(i, data[i["id"]], derived[i["id"]]) for i in ordered)
-    table, verified, total = render_mesures(mesures, today)
+    cards = "".join(render_card(i, data[i["id"]], derived[i["id"]], objectifs) for i in ordered)
+    table, counts = render_mesures(mesures, today)
     verifie = date_fr(parse_iso(mesures["verifie_le"]))
     payload = json.dumps(js_payload(objectifs, data, derived), ensure_ascii=False).replace("</", "<\\/")
 
@@ -448,17 +581,17 @@ def render_page(objectifs: dict, mesures: dict, site: dict, data: dict, today: d
     if site.get("goatcounter"):
         goat = (f'<script data-goatcounter="https://{esc(site["goatcounter"])}.goatcounter.com/count" '
                 'async src="//gc.zgo.at/count.js"></script>')
-    description = (f"{site['sous_titre']}. Indicateurs mis à jour automatiquement, sources et limites indiquées.")
     replacements = {
+        "%%BRAND%%": esc(site["marque"]),
         "%%TITLE%%": esc(site["titre"]),
         "%%SUBTITLE%%": esc(site["sous_titre"]),
-        "%%DESCRIPTION%%": esc(description),
+        "%%DESCRIPTION%%": esc(f"{site['sous_titre']} Indicateurs mis à jour automatiquement, sources et limites indiquées."),
+        "%%HERO_STATS%%": render_hero_stats(objectifs, mesures),
         "%%MAJ%%": date_fr(today),
-        "%%CARDS_MAIN%%": cards_main,
+        "%%TILES%%": render_tiles(objectifs, data, derived),
+        "%%CARDS_MAIN%%": cards,
         "%%MESURES%%": table,
-        "%%MESURES_RESUME%%": esc(
-            f"{verified} engagement{'s' if verified > 1 else ''} constaté{'s' if verified > 1 else ''} "
-            f"sur {total}, statuts vérifiés le {verifie}."),
+        "%%MESURES_RESUME%%": esc(mesures_resume(counts, len(mesures["mesures"]), verifie)),
         "%%METHODE%%": render_methode(site, objectifs),
         "%%FOOTER%%": render_footer(site),
         "%%GOATCOUNTER%%": goat,
@@ -482,6 +615,7 @@ def main(argv=None) -> int:
     parser.add_argument("--require-live", action="store_true", help="échoue si une série n'est pas récupérée en direct")
     parser.add_argument("--today", help="date du build (AAAA-MM-JJ), pour les tests")
     parser.add_argument("--out", default="site", help="dossier de sortie (défaut : site)")
+    parser.add_argument("--cache", default=str(ROOT / "cache.json"), help="fichier du dernier jeu valide (défaut : cache.json)")
     args = parser.parse_args(argv)
 
     today = dt.date.fromisoformat(args.today) if args.today else dt.date.today()
@@ -489,7 +623,8 @@ def main(argv=None) -> int:
     mesures = load_json(ROOT / "mesures.json")
     site = load_json(ROOT / "site.json")
     seed = load_json(ROOT / "seed.json")
-    cache = load_json(ROOT / "cache.json", default={"indicateurs": {}})
+    cache_path = Path(args.cache)
+    cache = load_json(cache_path, default={"indicateurs": {}})
 
     data, new_cache, fallbacks = resolve_data(
         objectifs["indicateurs"], objectifs["depuis"], seed, cache, today, offline=args.offline)
@@ -509,7 +644,7 @@ def main(argv=None) -> int:
     }
     (out / "data.json").write_text(json.dumps(public, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if not args.offline:
-        (ROOT / "cache.json").write_text(json.dumps(new_cache, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        cache_path.write_text(json.dumps(new_cache, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     for key, entry in data.items():
         print(f"{key}: {entry['origine']} (maj Eurostat {entry.get('maj')})")
