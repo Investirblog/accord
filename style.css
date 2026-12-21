@@ -15,6 +15,12 @@
   --series: var(--accent);
   /* statuts : couleurs réservées (vert = atteint / dans les temps, rouge = en retard), toujours
      accompagnées d'une icône et d'un mot. Les variantes « -ink » servent au texte (contraste ≥ 4,5:1). */
+  /* comparaison entre pays : quatre teintes de la palette catégorielle validée, dans l'ordre ; l'UE, un agrégat, reste neutre */
+  --c-be: var(--accent);
+  --c-fr: #f47230;
+  --c-nl: #00b894;
+  --c-de: #f2a600;
+  --c-eu: var(--ink2);
   --ok: #0aac23;
   --ok-ink: #006c10;
   --ko: #dc3c3d;
@@ -33,6 +39,9 @@
     --accent: #338ced;
     --deco: #9887ef;
     --deco2: #e86aa6;
+    --c-fr: #e76624;
+    --c-nl: #00a888;
+    --c-de: #d28e05;
     --ok-ink: #53c556;
     --ko-ink: #ff7b7c;
   }
@@ -402,3 +411,36 @@ ul.sources-list li { margin: 2px 0; }
   .ico .f { fill: CanvasText; }
   .ico .s, .ico .fs { stroke: CanvasText; }
 }
+
+/* Comparaison avec d'autres pays : l'identité d'un pays = sa couleur + son nom (étiquette directe et légende) */
+.c-be { --c: var(--c-be); }
+.c-fr { --c: var(--c-fr); }
+.c-nl { --c: var(--c-nl); }
+.c-de { --c: var(--c-de); }
+.c-ue { --c: var(--c-eu); }
+.compare { margin: 16px 0 12px; padding-top: 14px; border-top: 1px solid var(--grid); }
+.compare h4 { margin: 0; font-size: 15px; line-height: 1.3; font-weight: 650; }
+.cmp-sub { margin: 0 0 2px; color: var(--ink2); font-size: 13px; }
+.chart.cmp { height: 250px; margin-top: 4px; }
+@media (pointer: coarse) { .chart.cmp { height: 300px; } }
+.chart .cl { fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.chart .cl.c-be { stroke-width: 2.8; }
+.chart .cl.agrege { stroke-dasharray: 5 4; }
+.chart .cd { fill: var(--c); stroke: var(--surface); stroke-width: 2; }
+.chart .leader { fill: none; stroke: var(--axis); stroke-width: 1; stroke-dasharray: 2 2; }
+.chart .end-label.plain { font-weight: 500; }
+.k-line { width: 18px; height: 0; border-top: 3px solid var(--c); border-radius: 2px; }
+.k-line.agrege { border-top-style: dashed; border-top-width: 2px; }
+.cmp-tip { min-width: 150px; max-width: 270px; }
+.cmp-tip .t-rows { display: grid; gap: 3px; margin-top: 3px; }
+.cmp-tip .t-row { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 8px; font-size: 13px; }
+.cmp-tip .t-name.be { font-weight: 650; }
+.cmp-tip .t-v { font-variant-numeric: tabular-nums; font-weight: 600; }
+.tip.cmp-tip.band { height: auto; min-height: 44px; }
+.tip.cmp-tip.band .t-rows { display: flex; flex: 1 1 0; flex-wrap: wrap; min-width: 0; gap: 0 12px; margin: 0; }
+.tip.cmp-tip.band .t-row { display: inline-flex; gap: 5px; font-size: 12px; }
+.tip.cmp-tip.band .k-line { width: 12px; }
+.cmp-note { margin: 0 0 8px; color: var(--ink2); font-size: 12px; }
+.compare table { max-width: none; }
+.compare th, .compare td { padding: 6px 8px; font-size: 13px; white-space: nowrap; }
+.compare sup { margin-left: 1px; color: var(--ink2); font-size: 10px; }

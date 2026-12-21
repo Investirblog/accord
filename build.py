@@ -17,6 +17,7 @@ Usage :
 from __future__ import annotations
 
 import argparse
+import copy
 import datetime as dt
 import html
 import json
@@ -187,6 +188,67 @@ def resolve_data(indicateurs: list[dict], depuis: int, seed: dict, cache: dict,
         elif (cache or {}).get("indicateurs", {}).get(key):
             new_cache["indicateurs"][key] = cache["indicateurs"][key]
     return out, new_cache, fallbacks
+
+
+def source_pays(source: dict, pays: dict) -> dict:
+    """La même source, pour un autre pays (Eurostat : paramètre geo ; Banque mondiale : code du pays)."""
+    out = copy.deepcopy(source)
+    if source_fournisseur(out) == "worldbank":
+        out["pays"] = pays["wb"]
+    else:
+        out["params"]["geo"] = pays["code"]
+    return out
+
+
+def _entree_api(live: dict, today: dt.date) -> dict:
+    return {"series": {str(y): v for y, v in live["series"].items()},
+            "flags": {str(y): f for y, f in live["flags"].items()},
+            "maj": live["maj"], "recupere": today.isoformat(), "origine": "api"}
+
+
+def resolve_comparaisons(objectifs: dict, depuis: int, data: dict, cache: dict, today: dt.date,
+                         fetch=fetch_live, offline: bool = False):
+    """Séries des pays de comparaison : ({indicateur: {code pays: entrée}}, nouveau cache).
+
+    Un indicateur est comparé si sa clé « comparaison » existe (un objet vide suffit : même source,
+    autre pays). La Belgique reprend la série de la carte, sauf si la comparaison impose une autre
+    unité (« source » dans la clé). Il n'y a pas de valeurs initiales pour les autres pays : sans API
+    ni cache, un pays est simplement absent, et une panne n'empêche jamais la mise à jour des cartes."""
+    out: dict = {}
+    new_cache: dict = {}
+    for ind in objectifs["indicateurs"]:
+        cfg = ind.get("comparaison")
+        if cfg is None:
+            continue
+        key = ind["id"]
+        source = cfg.get("source") or ind["source"]
+        entries: dict = {}
+        for pays in objectifs["pays"]:
+            code = pays["code"]
+            if code == "BE" and "source" not in cfg:
+                carte = data[key]
+                entries[code] = {"series": dict(carte["series"]), "flags": dict(carte.get("flags", {})),
+                                 "maj": carte.get("maj"), "origine": carte["origine"]}
+                continue
+            cached = ((cache or {}).get("comparaisons") or {}).get(key, {}).get(code)
+            entry = None
+            if not offline:
+                try:
+                    entry = _entree_api(fetch(source_pays(source, pays), depuis), today)
+                except Exception as exc:  # noqa: BLE001 - une panne sur un pays ne doit rien bloquer
+                    print(f"[avertissement] comparaison {key}/{code} : {exc}", file=sys.stderr)
+            if entry is None and cached:
+                entry = dict(cached, origine="cache")
+            if entry is None:
+                continue
+            entry["series"] = {k: v for k, v in entry["series"].items() if int(k) >= depuis}
+            entry["flags"] = {k: v for k, v in entry.get("flags", {}).items() if int(k) >= depuis}
+            if not entry["series"]:
+                continue
+            entries[code] = entry
+            new_cache.setdefault(key, {})[code] = {k: entry[k] for k in ("series", "flags", "maj", "recupere")}
+        out[key] = entries
+    return out, new_cache
 
 
 # --------------------------------------------------------------------------
@@ -527,6 +589,103 @@ def render_table(ind: dict, entry: dict) -> str:
     )
 
 
+# --------------------------------------------------------------------------
+# Comparaison avec les autres pays
+# --------------------------------------------------------------------------
+
+def pays_disponibles(objectifs: dict, entries: dict | None) -> list[dict]:
+    """Pays ayant une série, dans l'ordre de la configuration, avec leurs séries typées."""
+    out = []
+    for pays in objectifs.get("pays", []):
+        entry = (entries or {}).get(pays["code"])
+        if not entry or not entry.get("series"):
+            continue
+        out.append(dict(pays, series={int(y): v for y, v in entry["series"].items()},
+                        flags={int(y): f for y, f in entry.get("flags", {}).items()},
+                        origine=entry["origine"]))
+    return out
+
+
+def comparaison_ind(ind: dict) -> dict:
+    """Format et décimales de la comparaison : ceux de la carte, sauf surcharge."""
+    cfg = ind.get("comparaison") or {}
+    return {"decimales": cfg.get("decimales", ind["decimales"]), "format": cfg.get("format") or fmt_of(ind)}
+
+
+def cellule(ci: dict, x: float) -> str:
+    """Valeur sans unité quand l'unité figure déjà dans le titre de la comparaison."""
+    if ci["format"]["type"] == "nombre":
+        return num(x, ci["decimales"])
+    return pct(x, ci["decimales"])
+
+
+def marqueurs(flag: str) -> str:
+    return "".join(c for c in flag if c in FLAGS)
+
+
+def render_comparaison(ind: dict, pays: list[dict]) -> str:
+    """Graphique de comparaison (dessiné par app.js) + légende + tableau + notes.
+    Il faut au moins deux séries, dont la Belgique, pour qu'il y ait quelque chose à comparer."""
+    if len(pays) < 2 or not any(p["code"] == "BE" for p in pays):
+        return ""
+    cfg = ind.get("comparaison") or {}
+    ci = comparaison_ind(ind)
+    titre = cfg.get("titre") or ind["sous_titre"]
+    noms = ", ".join(p["nom"] for p in pays)
+    cle = "".join(
+        f'<span><span class="k k-line c-{esc(p["court"].lower())}{" agrege" if p.get("agrege") else ""}"></span>{esc(p["nom"])}</span>'
+        for p in pays)
+    annees = sorted({y for p in pays for y in p["series"]})
+    utilises: set[str] = set()
+    lignes = []
+    for y in annees:
+        cells = []
+        for p in pays:
+            if y not in p["series"]:
+                cells.append("<td>—</td>")
+                continue
+            m = marqueurs(p["flags"].get(y, ""))
+            utilises.update(m)
+            sup = f'<sup title="{esc(flag_text(m))}">{esc(m)}</sup>' if m else ""
+            cells.append(f"<td>{cellule(ci, p['series'][y])}{sup}</td>")
+        lignes.append(f'<tr><th scope="row">{y}</th>{"".join(cells)}</tr>')
+    entetes = "".join(f"<th>{esc(p['nom'])}</th>" for p in pays)
+    tableau = (
+        '<details class="table-view"><summary>Voir les données de comparaison</summary>'
+        '<div class="table-scroll"><table><thead><tr><th>Année</th>' + entetes + "</tr></thead>"
+        f"<tbody>{''.join(lignes)}</tbody></table></div></details>")
+    notes = []
+    if any(p.get("agrege") for p in pays):
+        notes.append("UE : l'Union européenne à 27 États membres, agrégat calculé par la source.")
+    if len({max(p["series"]) for p in pays}) > 1:
+        notes.append("Tous les pays n'ont pas publié leur dernier chiffre à la même date.")
+    if utilises:
+        notes.append(" · ".join(f"{c} : {FLAGS[c]}" for c in FLAGS if c in utilises) + ".")
+    if cfg.get("note"):
+        notes.append(cfg["note"])
+    notes_html = f'<p class="cmp-note">{esc(" ".join(notes))}</p>' if notes else ""
+    hors_ligne = [p["nom"] for p in pays if p["origine"] != "api"]
+    if hors_ligne:
+        origine = (f"Séries récupérées automatiquement ; pour {', '.join(hors_ligne)}, l'API n'a pas répondu "
+                   "à la dernière mise à jour : derniers chiffres valides conservés.")
+    else:
+        origine = "Séries récupérées automatiquement à chaque mise à jour."
+    jeu, jeu_url = source_ref(cfg.get("source") or ind["source"])
+    libelle = (cfg.get("source") or ind["source"])["libelle"]
+    aria = (f"Graphique en lignes : {titre} ({noms}). "
+            "Les valeurs figurent dans le tableau « Voir les données de comparaison ».")
+    return f"""
+  <section class="compare" aria-label="Comparaison avec d'autres pays : {esc(titre)}">
+    <h4>Et chez nos voisins ?</h4>
+    <p class="cmp-sub">{esc(titre)}</p>
+    <div class="chart cmp" data-compare="{esc(ind['id'])}" role="group" aria-label="{esc(aria)}"></div>
+    <p class="key cmp-key">{cle}</p>
+    {tableau}
+    {notes_html}
+    <p class="source">Source : {esc(libelle)} (<a href="{esc(jeu_url)}" rel="noopener">{esc(jeu)}</a>). {esc(origine)}</p>
+  </section>"""
+
+
 def origin_note(entry: dict, source: dict | None = None) -> str:
     origine = entry["origine"]
     maj = parse_iso(entry.get("maj"))
@@ -549,7 +708,7 @@ def chart_aria(ind: dict, entry: dict) -> str:
     return text + " Les valeurs figurent dans le tableau « Voir les données »."
 
 
-def render_card(ind: dict, entry: dict, derived: dict, objectifs: dict) -> str:
+def render_card(ind: dict, entry: dict, derived: dict, objectifs: dict, pays: list[dict] | None = None) -> str:
     obj = ind.get("objectif")
     head = ""
     if obj:
@@ -569,7 +728,7 @@ def render_card(ind: dict, entry: dict, derived: dict, objectifs: dict) -> str:
   {render_pace(ind, derived)}
   <div class="chart" data-chart="{esc(ind['id'])}" role="group" aria-label="{esc(chart_aria(ind, entry))}"></div>
   {render_chart_key(ind, derived)}
-  {render_table(ind, entry)}
+  {render_table(ind, entry)}{render_comparaison(ind, pays or [])}
   {limits_html}
   <p class="source">Source : {esc(ind['source']['libelle'])} (<a href="{esc(jeu_url)}" rel="noopener">{esc(jeu)}</a>) — {esc(origin_note(entry, ind["source"]))}.</p>
 </article>"""
@@ -747,9 +906,10 @@ def render_methode(site: dict, objectifs: dict) -> str:
   <li><strong>Pastilles « atteint », « dans les temps », « en retard ».</strong> Elles sont recalculées par ce site à chaque mise à jour, avec une règle mécanique. « Atteint » : le dernier chiffre est au niveau de l'objectif ou au-delà. Sinon, on trace une ligne droite entre la valeur de 2024 et l'objectif à son échéance : « dans les temps » si le dernier chiffre est du bon côté de cette ligne, « en retard » s'il ne l'est pas (ou si l'échéance est passée). « Pas encore mesurable » : aucun chiffre postérieur à 2024 n'est publié. Pour les recettes, l'accord fixe un plafond (le niveau de 2024) : « respecté » ou « dépassé ». Cette ligne droite n'est ni une trajectoire officielle ni une prévision : l'effet d'une réforme est rarement linéaire, et un seul chiffre annuel peut être révisé. La couleur n'est jamais seule : chaque pastille porte une icône et un mot.</li>
   <li><strong>Rythmes requis.</strong> Ce sont des moyennes linéaires calculées par ce site, pas une trajectoire officielle ni une prévision.</li>
   <li><strong>Un écart n'est pas un verdict.</strong> Ces indicateurs dépendent de la conjoncture, des entités fédérées et de décisions antérieures. Le site ne désigne pas de responsable et ne prédit pas si un objectif sera atteint.</li>
+  <li><strong>Comparaison avec les voisins.</strong> Sous chaque carte, un second graphique met la Belgique en regard de la France, des Pays-Bas, de l'Allemagne et de l'Union européenne (UE à 27, un agrégat calculé par la source), avec le même indicateur et la même source. L'objectif de l'accord ne figure que sur le graphique belge. Les pays n'ont ni les mêmes institutions ni le même périmètre public, et ne publient pas tous leur dernier chiffre à la même date : une différence de niveau n'indique ni une réussite ni un échec. Pour les routes, la comparaison se fait en décès pour 100 000 habitants, alors que l'objectif belge porte sur le nombre de décès. Si l'API ne répond pas pour un pays, le dernier jeu valide est conservé ; à défaut, le pays est absent du graphique.</li>
   <li><strong>Périmètres.</strong> Quand l'indicateur ne recouvre pas exactement l'objectif (solde public, recettes, investissements, défense), la carte le dit.</li>
   <li><strong>Choix de lecture.</strong> Quand l'accord ne précise pas une année de référence ou un agrégat, la carte indique le choix retenu et son effet.</li>
-  <li><strong>Mise à jour.</strong> Les séries sont récupérées chaque semaine sur l'API d'Eurostat et, pour les dépenses de défense, sur celle de la Banque mondiale. Si une API ne répond pas, le dernier jeu valide est conservé et son origine est indiquée sous chaque graphique.</li>
+  <li><strong>Mise à jour.</strong> Les séries (Belgique et pays de comparaison) sont récupérées chaque semaine sur l'API d'Eurostat et, pour les dépenses de défense, sur celle de la Banque mondiale. Si une API ne répond pas, le dernier jeu valide est conservé et son origine est indiquée sous chaque graphique.</li>
   <li><strong>Échéancier.</strong> Chaque statut est vérifié à la main sur des sources citées, à la date indiquée. « Constaté » : la mesure est en vigueur. « Adopté » : votée, pas encore appliquée. « En cours » : mise en œuvre commencée. « À confirmer » : l'échéance annoncée est passée et le contrôle n'a pas encore été fait. Aucune mesure n'est déclarée réalisée sans source.</li>
   <li><strong>Ce site suit un texte, pas un gouvernement.</strong> Les statistiques se mettent à jour seules. La liste des objectifs et des mesures est tenue à la main à partir de l'accord de coalition du 31 janvier 2025 : elle reste valable quel que soit l'avenir du gouvernement, et un nouvel accord demanderait un nouveau travail de lecture.</li>
   <li><strong>Ce qui n'est pas suivi.</strong> Les engagements sans statistique officielle gratuite et exploitable (par exemple le rail belge, confidentiel chez Eurostat) apparaissent dans l'échéancier, sans courbe.</li>
@@ -807,7 +967,7 @@ def render_social(site: dict, apercu_existe: bool | None = None) -> str:
     return "\n".join(tags)
 
 
-def js_payload(objectifs: dict, data: dict, derived: dict) -> dict:
+def js_payload(objectifs: dict, data: dict, derived: dict, comparaisons: dict | None = None) -> dict:
     items = []
     for ind in objectifs["indicateurs"]:
         entry = data[ind["id"]]
@@ -820,8 +980,19 @@ def js_payload(objectifs: dict, data: dict, derived: dict) -> dict:
             else:
                 chart_obj = {"valeur": obj["valeur"], "libelle_ecart": "Écart à l'objectif"}
             chart_obj["etiquette"] = objective_label(ind, d)
+        comparaison = None
+        pays = pays_disponibles(objectifs, (comparaisons or {}).get(ind["id"]))
+        if render_comparaison(ind, pays):
+            ci = comparaison_ind(ind)
+            comparaison = {
+                "titre": (ind.get("comparaison") or {}).get("titre") or ind["sous_titre"],
+                "decimales": ci["decimales"], "format": ci["format"],
+                "pays": [{"code": p["code"], "nom": p["nom"], "court": p["court"], "agrege": bool(p.get("agrege")),
+                          "serie": [[y, v] for y, v in sorted(p["series"].items())]} for p in pays],
+            }
         items.append({
             "id": ind["id"],
+            "comparaison": comparaison,
             "decimales": ind["decimales"],
             "format": fmt_of(ind),
             "etendue_min": ind.get("etendue_min", 0),
@@ -845,13 +1016,15 @@ def render_hero_stats(objectifs: dict, mesures: dict) -> str:
     return "".join(f"<li><strong>{esc(a)}</strong><span>{esc(b)}</span></li>" for a, b in items)
 
 
-def render_page(objectifs: dict, mesures: dict, site: dict, data: dict, today: dt.date) -> tuple[str, dict]:
+def render_page(objectifs: dict, mesures: dict, site: dict, data: dict, today: dt.date,
+                comparaisons: dict | None = None) -> tuple[str, dict]:
     derived = {ind["id"]: derive(ind, data[ind["id"]]) for ind in objectifs["indicateurs"]}
     ordered = sorted(objectifs["indicateurs"], key=lambda i: bool(i.get("contexte")))  # contexte en dernier
-    cards = "".join(render_card(i, data[i["id"]], derived[i["id"]], objectifs) for i in ordered)
+    cards = "".join(render_card(i, data[i["id"]], derived[i["id"]], objectifs,
+                                pays_disponibles(objectifs, (comparaisons or {}).get(i["id"]))) for i in ordered)
     table, counts = render_timeline(mesures, today)
     verifie = date_fr(parse_iso(mesures["verifie_le"]))
-    payload = json.dumps(js_payload(objectifs, data, derived), ensure_ascii=False).replace("</", "<\\/")
+    payload = json.dumps(js_payload(objectifs, data, derived, comparaisons), ensure_ascii=False).replace("</", "<\\/")
 
     template = (ROOT / "page.html").read_text(encoding="utf-8")
     css = (ROOT / "style.css").read_text(encoding="utf-8")
@@ -911,7 +1084,10 @@ def main(argv=None) -> int:
 
     data, new_cache, fallbacks = resolve_data(
         objectifs["indicateurs"], objectifs["depuis"], seed, cache, today, offline=args.offline)
-    page, derived = render_page(objectifs, mesures, site, data, today)
+    comparaisons, cache_comparaisons = resolve_comparaisons(
+        objectifs, objectifs["depuis"], data, cache, today, offline=args.offline)
+    new_cache["comparaisons"] = cache_comparaisons
+    page, derived = render_page(objectifs, mesures, site, data, today, comparaisons)
 
     out = ROOT / args.out
     out.mkdir(parents=True, exist_ok=True)
@@ -925,6 +1101,12 @@ def main(argv=None) -> int:
                   "series": {y: v for y, v in sorted(entry["series"].items(), key=lambda kv: int(kv[0]))},
                   "calculs": derived[key]}
             for key, entry in data.items()
+        },
+        "comparaisons": {
+            key: {code: {"origine": e["origine"], "maj_source": e.get("maj"),
+                         "series": {y: v for y, v in sorted(e["series"].items(), key=lambda kv: int(kv[0]))}}
+                  for code, e in entries.items()}
+            for key, entries in comparaisons.items()
         },
     }
     (out / "data.json").write_text(json.dumps(public, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

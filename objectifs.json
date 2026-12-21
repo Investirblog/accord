@@ -1,5 +1,38 @@
 {
   "depuis": 2019,
+  "pays": [
+    {
+      "code": "BE",
+      "nom": "Belgique",
+      "court": "BE",
+      "wb": "BE"
+    },
+    {
+      "code": "FR",
+      "nom": "France",
+      "court": "FR",
+      "wb": "FR"
+    },
+    {
+      "code": "NL",
+      "nom": "Pays-Bas",
+      "court": "NL",
+      "wb": "NL"
+    },
+    {
+      "code": "DE",
+      "nom": "Allemagne",
+      "court": "DE",
+      "wb": "DE"
+    },
+    {
+      "code": "EU27_2020",
+      "nom": "Union européenne",
+      "court": "UE",
+      "wb": "EUU",
+      "agrege": true
+    }
+  ],
   "themes": [
     {
       "id": "emploi",
@@ -49,7 +82,8 @@
         "L'accord ne précise pas la tranche d'âge. Il cite 72,1 % pour 2023, ce qui correspond à la série Eurostat des 20-64 ans, utilisée ici.",
         "Certains médias évoquent 2030 ; le texte de l'accord indique 2029.",
         "2025 est la première année de la législature : le chiffre reflète aussi des évolutions antérieures."
-      ]
+      ],
+      "comparaison": {}
     },
     {
       "id": "deficit",
@@ -80,7 +114,8 @@
         "Périmètre différent : l'accord vise l'« entité I », un terme que le texte ne définit pas (en général, le fédéral et la sécurité sociale). Eurostat mesure l'ensemble des administrations publiques, régions et communes comprises. La comparaison est donc indicative.",
         "Hormis le seuil de 3 %, l'accord ne donne pas de solde cible chiffré.",
         "Un déficit s'affiche en valeur négative : −5,2 % signifie un déficit de 5,2 % du PIB."
-      ]
+      ],
+      "comparaison": {}
     },
     {
       "id": "recettes",
@@ -111,7 +146,10 @@
         "Le texte ne précise pas l'agrégat visé (recettes totales, fiscales, fiscales et parafiscales). Nous affichons les recettes totales : c'est un repère, pas une mesure exacte de la « pression fiscale ».",
         "L'engagement vaut pour toute la législature ; le niveau de départ retenu est celui de 2024.",
         "Les chiffres les plus récents sont souvent provisoires (voir la colonne « Remarque » du tableau de données) et peuvent être révisés."
-      ]
+      ],
+      "comparaison": {
+        "note": "Le niveau des recettes publiques reflète l'étendue des services publics et de la protection sociale financés par l'État dans chaque pays : à comparer avec prudence."
+      }
     },
     {
       "id": "investissement",
@@ -143,7 +181,8 @@
         "Le texte vise « l'Entité 1 et l'Entité 2 » sans les définir, et ne donne aucune échéance. Eurostat mesure l'ensemble des administrations publiques, communes comprises : la comparaison est indicative.",
         "L'indicateur retenu est la formation brute de capital fixe (routes, bâtiments, équipements). Il n'inclut pas les subsides d'investissement versés à d'autres acteurs.",
         "Les chiffres les plus récents sont souvent provisoires (voir la colonne « Remarque » du tableau de données) et peuvent être révisés."
-      ]
+      ],
+      "comparaison": {}
     },
     {
       "id": "routes",
@@ -178,7 +217,25 @@
         "L'accord ne précise pas l'année de référence. Nous prenons 2019 (646 morts), l'année de référence de l'objectif européen : la cible est donc 323. Si la moitié de 2024 était visée (470), la cible serait de 235.",
         "L'accord vise aussi « zéro mort » d'ici 2050.",
         "Eurostat publie ces chiffres avec environ un an de décalage : le dernier chiffre connu peut être plus ancien que sur les autres cartes."
-      ]
+      ],
+      "comparaison": {
+        "titre": "Décès sur la route pour 100 000 habitants",
+        "decimales": 1,
+        "format": {
+          "type": "nombre",
+          "unite": "pour 100 000 hab."
+        },
+        "source": {
+          "jeu": "sdg_11_40",
+          "params": {
+            "geo": "BE",
+            "tra_infr": "TOTAL",
+            "unit": "RT"
+          },
+          "libelle": "Eurostat, indicateur de développement durable (décès sur la route, taux)"
+        },
+        "note": "Ici, taux pour 100 000 habitants (et non nombre de décès), pour comparer des pays de tailles différentes. L'objectif belge, lui, porte sur le nombre de décès."
+      }
     },
     {
       "id": "defense",
@@ -205,7 +262,8 @@
         "Définition de l'institut SIPRI, reprise par la Banque mondiale. Elle est proche de celle de l'OTAN, à laquelle l'accord se réfère (engagements des sommets de Madrid, Vilnius et Washington), mais pas identique : les chiffres publiés par l'OTAN peuvent différer.",
         "L'accord fixe aussi une marche suivante : 2,5 % du PIB en 2034 au plus tard (p. 188).",
         "Les chiffres les plus récents peuvent être révisés."
-      ]
+      ],
+      "comparaison": {}
     },
     {
       "id": "dette",
@@ -229,7 +287,8 @@
       "note_contexte": "L'accord ne fixe pas d'objectif chiffré pour la dette. Il cite des projections de la Banque nationale à politique inchangée (105,7 % en 2024, 130 % en 2038, p. 8), qui ne sont pas des objectifs.",
       "limites": [
         "Le chiffre d'Eurostat pour 2024 diffère de celui cité par l'accord (105,7 %) : l'un est une projection de la Banque nationale, l'autre une statistique observée, sujette à révisions."
-      ]
+      ],
+      "comparaison": {}
     }
   ]
 }

@@ -268,6 +268,182 @@ class Statut(unittest.TestCase):
         self.assertEqual(build.render_statut_resume({"indicateurs": [IND_DETTE]}, {"dette": derived["dette"]}), "")
 
 
+PAYS = [
+    {"code": "BE", "nom": "Belgique", "court": "BE", "wb": "BE"},
+    {"code": "FR", "nom": "France", "court": "FR", "wb": "FR"},
+    {"code": "NL", "nom": "Pays-Bas", "court": "NL", "wb": "NL"},
+    {"code": "EU27_2020", "nom": "Union européenne", "court": "UE", "wb": "EUU", "agrege": True},
+]
+SRC_EMPLOI = {"jeu": "lfsa_ergan", "params": {"geo": "BE", "age": "Y20-64"}, "libelle": "Eurostat"}
+SRC_WB = {"fournisseur": "worldbank", "indicateur": "MS.MIL.XPND.GD.ZS", "pays": "BE", "libelle": "Banque mondiale"}
+
+
+def objectifs_comparaison(**comparaison):
+    ind = {"id": "emploi", "titre": "Emploi", "sous_titre": "20-64 ans, en % de la population", "decimales": 1,
+           "source": SRC_EMPLOI, "comparaison": comparaison}
+    return {"depuis": 2019, "pays": PAYS, "indicateurs": [ind]}
+
+
+def live(series, flags=None):
+    return {"series": dict(series), "flags": flags or {}, "maj": "2026-12-10"}
+
+
+class Comparaison(unittest.TestCase):
+    DATA = {"emploi": {"series": {"2024": 72.3, "2025": 72.8}, "flags": {}, "maj": "2026-12-10", "origine": "api"}}
+    TODAY = dt.date(2026, 12, 21)
+
+    def test_source_pays_eurostat_ne_modifie_pas_l_original(self):
+        s = build.source_pays(SRC_EMPLOI, PAYS[1])
+        self.assertEqual(s["params"]["geo"], "FR")
+        self.assertEqual(s["params"]["age"], "Y20-64")
+        self.assertEqual(SRC_EMPLOI["params"]["geo"], "BE")
+
+    def test_source_pays_banque_mondiale_utilise_le_code_wb(self):
+        self.assertEqual(build.source_pays(SRC_WB, PAYS[3])["pays"], "EUU")
+        self.assertEqual(build.source_pays(SRC_WB, PAYS[1])["pays"], "FR")
+
+    def test_recupere_chaque_pays_et_reprend_la_serie_belge_de_la_carte(self):
+        appels = []
+
+        def fetch(source, depuis):
+            appels.append(source["params"]["geo"])
+            return live({2024: 1.0, 2025: 2.0, 2018: 9.9})
+
+        comp, cache = build.resolve_comparaisons(
+            objectifs_comparaison(), 2019, self.DATA, {}, self.TODAY, fetch=fetch)
+        self.assertEqual(appels, ["FR", "NL", "EU27_2020"])      # pas la Belgique : sa série est déjà là
+        e = comp["emploi"]
+        self.assertEqual(set(e), {"BE", "FR", "NL", "EU27_2020"})
+        self.assertEqual(e["BE"]["series"], {"2024": 72.3, "2025": 72.8})
+        self.assertEqual(e["FR"]["origine"], "api")
+        self.assertNotIn("2018", e["FR"]["series"])               # avant le début de la fenêtre
+        self.assertEqual(set(cache["emploi"]), {"FR", "NL", "EU27_2020"})
+        self.assertEqual(cache["emploi"]["FR"]["recupere"], "2026-12-21")
+
+    def test_une_comparaison_en_autre_unite_recupere_aussi_la_belgique(self):
+        appels = []
+
+        def fetch(source, depuis):
+            appels.append((source["params"]["geo"], source["params"]["unit"]))
+            return live({2023: 4.3, 2024: 4.0, 2022: 4.6})
+
+        obj = objectifs_comparaison(source={"jeu": "sdg_11_40", "params": {"geo": "BE", "unit": "RT"}, "libelle": "E"})
+        comp, _ = build.resolve_comparaisons(obj, 2019, self.DATA, {}, self.TODAY, fetch=fetch)
+        self.assertIn(("BE", "RT"), appels)
+        self.assertEqual(comp["emploi"]["BE"]["series"]["2024"], 4.0)    # et non la série de la carte
+
+    def test_panne_sur_un_pays_cache_puis_absent(self):
+        def fetch(source, depuis):
+            if source["params"]["geo"] in ("FR", "NL"):
+                raise RuntimeError("panne")
+            return live({2024: 1.0, 2025: 2.0, 2023: 0.5})
+
+        cache = {"comparaisons": {"emploi": {"FR": {"series": {"2024": 70.0, "2025": 71.0}, "flags": {},
+                                                       "maj": "2026-10-01", "recupere": "2026-12-14"}}}}
+        comp, new_cache = build.resolve_comparaisons(
+            objectifs_comparaison(), 2019, self.DATA, cache, self.TODAY, fetch=fetch)
+        e = comp["emploi"]
+        self.assertEqual(e["FR"]["origine"], "cache")
+        self.assertEqual(e["FR"]["series"]["2025"], 71.0)
+        self.assertNotIn("NL", e)                                  # ni API ni cache : pas de valeur inventée
+        self.assertEqual(e["EU27_2020"]["origine"], "api")
+        self.assertIn("FR", new_cache["emploi"])                   # le cache reste conservé
+        self.assertNotIn("NL", new_cache["emploi"])
+
+    def test_hors_ligne_n_appelle_rien_et_lit_le_cache(self):
+        def fetch(source, depuis):
+            raise AssertionError("aucun appel attendu")
+
+        cache = {"comparaisons": {"emploi": {"NL": {"series": {"2024": 80.0, "2025": 81.0}, "flags": {},
+                                                       "maj": None, "recupere": "2026-12-14"}}}}
+        comp, _ = build.resolve_comparaisons(
+            objectifs_comparaison(), 2019, self.DATA, cache, self.TODAY, fetch=fetch, offline=True)
+        self.assertEqual(set(comp["emploi"]), {"BE", "NL"})
+
+    def test_indicateur_sans_cle_comparaison_n_est_pas_compare(self):
+        obj = objectifs_comparaison()
+        del obj["indicateurs"][0]["comparaison"]
+        comp, cache = build.resolve_comparaisons(obj, 2019, self.DATA, {}, self.TODAY, fetch=lambda s, d: live({}))
+        self.assertEqual((comp, cache), ({}, {}))
+
+    def _pays(self, **series_par_code):
+        entries = {code: {"series": ser, "flags": {}, "origine": "api"} for code, ser in series_par_code.items()}
+        return build.pays_disponibles({"pays": PAYS}, entries)
+
+    def test_pays_disponibles_suit_l_ordre_de_la_configuration(self):
+        pays = self._pays(EU27_2020={"2024": 1.0}, BE={"2024": 2.0}, FR={})
+        self.assertEqual([p["code"] for p in pays], ["BE", "EU27_2020"])    # FR : série vide, ignorée
+        self.assertEqual(pays[0]["series"], {2024: 2.0})
+
+    def test_pas_de_graphique_sans_belgique_ou_avec_un_seul_pays(self):
+        ind = objectifs_comparaison()["indicateurs"][0]
+        self.assertEqual(build.render_comparaison(ind, self._pays(BE={"2024": 1.0})), "")
+        self.assertEqual(build.render_comparaison(ind, self._pays(FR={"2024": 1.0}, NL={"2024": 2.0})), "")
+
+    def test_rendu_legende_tableau_et_notes(self):
+        obj = objectifs_comparaison(note="Mise en garde propre à l'indicateur.")
+        ind = obj["indicateurs"][0]
+        entries = {
+            "BE": {"series": {"2024": 72.3, "2025": 72.8}, "flags": {}, "origine": "api"},
+            "FR": {"series": {"2024": 75.0, "2025": 75.4}, "flags": {"2024": "bd"}, "origine": "api"},
+            "NL": {"series": {"2024": 83.0}, "flags": {}, "origine": "cache"},
+            "EU27_2020": {"series": {"2024": 76.0, "2025": 76.1}, "flags": {}, "origine": "api"},
+        }
+        html = build.render_comparaison(ind, build.pays_disponibles(obj, entries))
+        self.assertIn('data-compare="emploi"', html)
+        self.assertIn("Et chez nos voisins ?", html)
+        self.assertIn("<th>Union européenne</th>", html)
+        self.assertIn("<td>—</td>", html)                       # NL n'a pas de chiffre 2025
+        self.assertIn("<td>75,0\u00a0%<sup", html)               # le drapeau « rupture de série » est signalé
+        self.assertIn("b : rupture de série.", html)
+        self.assertNotIn("d : ", html)                          # « d » (définition différente) n'est pas un drapeau connu
+        self.assertIn("États membres, agrégat calculé par la source", html)
+        self.assertIn("pas publié leur dernier chiffre à la même date", html)
+        self.assertIn("Mise en garde propre", html)
+        self.assertIn(build.esc("pour Pays-Bas, l'API n'a pas répondu"), html)   # origine « cache » annoncée, pas cachée
+        self.assertIn("lfsa_ergan", html)
+
+    def test_unite_de_la_comparaison_dans_le_tableau(self):
+        obj = objectifs_comparaison(titre="Décès pour 100 000 habitants", decimales=1,
+                                    format={"type": "nombre", "unite": "pour 100 000 hab."})
+        ind = obj["indicateurs"][0]
+        entries = {"BE": {"series": {"2024": 4.0}, "flags": {}, "origine": "api"},
+                   "FR": {"series": {"2024": 4.6}, "flags": {}, "origine": "api"}}
+        html = build.render_comparaison(ind, build.pays_disponibles(obj, entries))
+        self.assertIn("<td>4,0</td>", html)                    # pas de « % » ni d'unité répétée dans chaque cellule
+        self.assertIn("Décès pour 100 000 habitants", html)
+
+    def test_charge_utile_js_ne_contient_la_comparaison_que_si_elle_s_affiche(self):
+        obj = objectifs_comparaison()
+        derived = {"emploi": build.derive(obj["indicateurs"][0], self.DATA["emploi"])}
+        comps = {"emploi": {"BE": dict(self.DATA["emploi"]),
+                            "FR": {"series": {"2024": 75.0, "2025": 75.4}, "flags": {}, "origine": "api"}}}
+        item = build.js_payload(obj, self.DATA, derived, comps)["indicateurs"][0]
+        self.assertEqual([p["court"] for p in item["comparaison"]["pays"]], ["BE", "FR"])
+        self.assertEqual(item["comparaison"]["pays"][1]["serie"], [[2024, 75.0], [2025, 75.4]])
+        self.assertEqual(item["comparaison"]["format"], {"type": "pct"})
+        self.assertIsNone(build.js_payload(obj, self.DATA, derived, {"emploi": {"BE": dict(self.DATA["emploi"])}})["indicateurs"][0]["comparaison"])
+        self.assertIsNone(build.js_payload(obj, self.DATA, derived)["indicateurs"][0]["comparaison"])
+
+    def test_configuration_des_pays(self):
+        cfg = build.load_json(ROOT / "objectifs.json")
+        pays = cfg["pays"]
+        self.assertEqual(pays[0]["code"], "BE")                      # la Belgique d'abord : c'est elle qu'on regarde
+        self.assertEqual(len({p["code"] for p in pays}), len(pays))
+        self.assertEqual(len({p["court"] for p in pays}), len(pays))
+        for p in pays:
+            self.assertTrue(all(p.get(k) for k in ("code", "nom", "court", "wb")))
+        self.assertTrue(next(p for p in pays if p["code"] == "EU27_2020")["agrege"])
+        self.assertLessEqual(len([p for p in pays if not p.get("agrege")]), 4)   # 4 teintes validées au maximum
+        for ind in cfg["indicateurs"]:
+            comp = ind.get("comparaison")
+            if comp and comp.get("source"):
+                self.assertTrue(comp["source"]["libelle"])
+                self.assertIn("geo", comp["source"]["params"])
+            if comp and comp.get("format"):
+                self.assertIn(comp["format"]["type"], ("pct", "nombre"))
+
+
 class Rendering(unittest.TestCase):
     def test_stats_objectif_atteint(self):
         d = build.derive(IND_INVEST, {"series": {"2024": 3.1, "2025": 3.2}})
@@ -619,6 +795,29 @@ class FullBuild(unittest.TestCase):
         largeur, hauteur = struct.unpack(">II", image[16:24])   # en-tête IHDR
         self.assertEqual((largeur, hauteur), (1200, 630))
         self.assertLess(len(image), 1_000_000)  # reste léger pour les partages
+
+    def test_build_avec_comparaison_dans_le_cache(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = {"indicateurs": {}, "comparaisons": {"emploi": {
+                "FR": {"series": {"2024": 75.0, "2025": 75.4}, "flags": {}, "maj": "2026-12-10", "recupere": "2026-12-21"},
+                "NL": {"series": {"2024": 83.0, "2025": 83.2}, "flags": {}, "maj": "2026-12-10", "recupere": "2026-12-21"}}}}
+            cache_path = Path(tmp) / "cache.json"
+            cache_path.write_text(json.dumps(cache), encoding="utf-8")
+            rc = build.main(["--offline", "--today", "2026-12-21", "--out", tmp, "--cache", str(cache_path)])
+            self.assertEqual(rc, 0)
+            page = (Path(tmp) / "index.html").read_text(encoding="utf-8")
+            data = json.loads((Path(tmp) / "data.json").read_text(encoding="utf-8"))
+        self.assertEqual(page.count('class="compare"'), 1)                 # seul l'emploi a des voisins dans ce cache
+        self.assertEqual(page.count('data-compare="'), 1)
+        self.assertIn("Pays-Bas", page)
+        raw = page.split('id="data">', 1)[1].split("</script>", 1)[0]
+        by_id = {i["id"]: i for i in json.loads(raw)["indicateurs"]}
+        self.assertEqual([p["court"] for p in by_id["emploi"]["comparaison"]["pays"]], ["BE", "FR", "NL"])
+        self.assertIsNone(by_id["deficit"]["comparaison"])
+        self.assertEqual(set(data["comparaisons"]["emploi"]), {"BE", "FR", "NL"})
+        self.assertEqual(data["comparaisons"]["emploi"]["FR"]["series"]["2025"], 75.4)
+        self.assertNotIn("%%", page)
 
     def test_payload_for_charts(self):
         import tempfile

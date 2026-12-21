@@ -366,25 +366,251 @@
     });
   }
 
+  /* ---------- Comparaison avec les autres pays ---------- */
+  function drawCompare(host, ind) {
+    var cmp = ind.comparaison;
+    var width = Math.max(260, Math.round(host.clientWidth));
+    var height = Math.max(200, Math.round(host.clientHeight));
+    host.textContent = '';
+
+    var coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    var isNum = cmp.format.type === 'nombre';
+    var dec = cmp.decimales;
+    function cell(x) { return isNum ? fmtNum(x, dec) : fmtPct(x, dec); }
+    var narrow = width < 560;                       // codes courts (BE, FR…) quand la place manque
+    function nameOf(c) { return narrow ? c.court : c.nom; }
+    function cls(c) { return 'c-' + c.court.toLowerCase() + (c.agrege ? ' agrege' : ''); }
+
+    var list = cmp.pays, years = [], seen = {}, vals = [];
+    list.forEach(function (c) {
+      c.serie.forEach(function (p) {
+        vals.push(p[1]);
+        if (!seen[p[0]]) { seen[p[0]] = true; years.push(p[0]); }
+      });
+    });
+    years.sort(function (a, b) { return a - b; });
+    var y0 = years[0], y1 = years[years.length - 1];
+    var longest = 0;
+    list.forEach(function (c) {
+      var last = c.serie[c.serie.length - 1];
+      longest = Math.max(longest, (nameOf(c) + ' ' + cell(last[1])).length);
+    });
+    var m = { top: coarse ? 52 : 14, right: Math.ceil(longest * 6.6) + 22, bottom: 28, left: isNum ? 40 : 52 };
+    var pl = m.left, pr = width - m.right, pt = m.top, pb = height - m.bottom, inset = 10;
+    var scale = makeScale(vals, null, 0);
+    function X(year) { return pl + inset + (year - y0) / (y1 - y0 || 1) * (pr - pl - 2 * inset); }
+    function Y(v) { return pb - (v - scale.min) / (scale.max - scale.min) * (pb - pt); }
+
+    var svg = el('svg', {
+      viewBox: '0 0 ' + width + ' ' + height, width: width, height: height,
+      role: 'img', tabindex: '0',
+      'aria-label': 'Comparaison : ' + cmp.titre + '. Flèches gauche et droite pour parcourir les années.'
+    }, host);
+
+    var tickDec = scale.step % 1 === 0 ? 0 : 1;
+    scale.ticks.forEach(function (v, i) {
+      var y = Y(v);
+      el('line', { x1: pl, x2: pr, y1: y, y2: y, 'class': i === 0 ? 'axis-line' : 'grid-line' }, svg);
+      el('text', { x: pl - 8, y: y + 4, 'text-anchor': 'end', 'class': 'tick' }, svg,
+        fmtNum(v, tickDec) + (isNum ? '' : NBSP + '%'));
+    });
+    var every = (pr - pl) / years.length < 44 ? 2 : 1;
+    years.forEach(function (yr, i) {
+      if ((years.length - 1 - i) % every !== 0) return;
+      el('text', { x: X(yr), y: height - 8, 'text-anchor': 'middle', 'class': 'tick' }, svg, String(yr));
+    });
+
+    // la Belgique est dessinée en dernier, donc au-dessus des autres pays
+    var order = list.slice().reverse();
+    order.forEach(function (c) {
+      var d = c.serie.map(function (p, i) { return (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); }).join(' ');
+      el('path', { d: d, 'class': 'cl ' + cls(c) }, svg);
+    });
+    order.forEach(function (c) {
+      var last = c.serie[c.serie.length - 1];
+      el('circle', { cx: X(last[0]), cy: Y(last[1]), r: c.court === 'BE' ? 4.5 : 3.5, 'class': 'cd ' + cls(c) }, svg);
+    });
+
+    // étiquettes directes dans la marge de droite, écartées pour ne pas se chevaucher
+    var labels = list.map(function (c) {
+      var last = c.serie[c.serie.length - 1];
+      return { c: c, x: X(last[0]), y: Y(last[1]), ty: Y(last[1]), v: last[1] };
+    }).sort(function (a, b) { return a.y - b.y; });
+    var gap = 14, k;
+    for (k = 1; k < labels.length; k++) {
+      if (labels[k].ty - labels[k - 1].ty < gap) labels[k].ty = labels[k - 1].ty + gap;
+    }
+    var over = labels[labels.length - 1].ty - (pb + 2);
+    if (over > 0) {
+      labels[labels.length - 1].ty -= over;
+      for (k = labels.length - 2; k >= 0; k--) {
+        if (labels[k + 1].ty - labels[k].ty < gap) labels[k].ty = labels[k + 1].ty - gap;
+      }
+    }
+    var lx = pr - inset + 12;
+    labels.forEach(function (l) {
+      if (Math.abs(l.ty - l.y) > 1.5 || l.x < lx - 14) {
+        el('path', { d: 'M' + (l.x + 5) + ' ' + l.y + ' L' + (lx - 3) + ' ' + l.ty, 'class': 'leader' }, svg);
+      }
+      el('line', { x1: lx - 3, x2: lx + 5, y1: l.ty, y2: l.ty, 'class': 'cl ' + cls(l.c) }, svg);
+      el('text', { x: lx + 9, y: l.ty + 4, 'text-anchor': 'start',
+        'class': 'end-label' + (l.c.court === 'BE' ? '' : ' plain') }, svg, nameOf(l.c) + ' ' + cell(l.v));
+    });
+
+    // lecture au survol : une seule date, tous les pays
+    var cross = el('line', { y1: pt, y2: pb, 'class': 'cross', visibility: 'hidden' }, svg);
+    var hdots = list.map(function (c) {
+      return el('circle', { r: 4, 'class': 'cd ' + cls(c), visibility: 'hidden' }, svg);
+    });
+    var hitTop = Math.max(0, pt - 8);
+    var hit = el('rect', { x: 0, y: hitTop, width: width, height: height - hitTop, fill: 'transparent' }, svg);
+    var tip = div('tip cmp-tip', host);
+    tip.hidden = true;
+    tip.setAttribute('aria-hidden', 'true');
+    var hint = null;
+    if (coarse) {
+      hint = div('hint on', host);
+      hint.textContent = 'Touchez le graphique pour lire une valeur';
+      hint.setAttribute('aria-hidden', 'true');
+    }
+    var active = -1, timer = null;
+    var api = { host: host, touch: false, hide: hide };
+
+    function show(i, how, auto) {
+      i = Math.max(0, Math.min(years.length - 1, i));
+      active = i;
+      var yr = years[i], x = X(yr), rows = [], topY = Infinity;
+      cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible');
+      list.forEach(function (c, n) {
+        var p = null;
+        c.serie.forEach(function (q) { if (q[0] === yr) p = q; });
+        if (p) {
+          hdots[n].setAttribute('cx', x); hdots[n].setAttribute('cy', Y(p[1]));
+          hdots[n].setAttribute('visibility', 'visible');
+          rows.push({ c: c, v: p[1] });
+          topY = Math.min(topY, Y(p[1]));
+        } else {
+          hdots[n].setAttribute('visibility', 'hidden');
+        }
+      });
+      rows.sort(function (a, b) { return b.v - a.v; });
+      tip.textContent = '';
+      div('t-year', tip).textContent = String(yr);
+      var box = div('t-rows', tip);
+      rows.forEach(function (r) {
+        var row = div('t-row', box);
+        var sw = document.createElement('span');
+        sw.className = 'k k-line ' + cls(r.c);
+        row.appendChild(sw);
+        var nm = document.createElement('span');
+        nm.className = 't-name' + (r.c.court === 'BE' ? ' be' : '');
+        nm.textContent = how === 'band' ? r.c.court : r.c.nom;  // codes courts dans la bande tactile
+        row.appendChild(nm);
+        var vv = document.createElement('span');
+        vv.className = 't-v';
+        vv.textContent = cell(r.v);
+        row.appendChild(vv);
+      });
+      tip.className = how === 'band' ? 'tip cmp-tip band' : 'tip cmp-tip';
+      tip.hidden = false;
+      if (hint) hint.classList.remove('on');
+      if (how === 'band') {
+        tip.style.left = ''; tip.style.top = '';
+      } else {
+        var w = tip.offsetWidth, h = tip.offsetHeight;
+        var left = x + 14;
+        if (left + w > pr + 4) left = x - 14 - w;
+        tip.style.left = Math.max(0, left) + 'px';
+        tip.style.top = Math.max(0, Math.min(pb - h, topY - h / 2)) + 'px';
+      }
+      if (current && current !== api) current.hide();
+      current = api;
+      api.touch = !!auto;
+      clearTimeout(timer);
+      if (auto) timer = setTimeout(hide, 5000);
+    }
+    function hide() {
+      active = -1;
+      clearTimeout(timer);
+      cross.setAttribute('visibility', 'hidden');
+      hdots.forEach(function (d) { d.setAttribute('visibility', 'hidden'); });
+      tip.hidden = true;
+      if (hint) hint.classList.add('on');
+      if (current === api) current = null;
+    }
+    function nearest(clientX) {
+      var b = svg.getBoundingClientRect();
+      var px = (clientX - b.left) * (width / b.width);
+      var best = 0, bestDist = Infinity;
+      years.forEach(function (yr, i) {
+        var dist = Math.abs(X(yr) - px);
+        if (dist < bestDist) { bestDist = dist; best = i; }
+      });
+      return best;
+    }
+
+    // mêmes gestes que le graphique principal : survol à la souris ; au doigt, pression brève ou glissement horizontal
+    var gesture = null;
+    hit.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'touch') gesture = { x: e.clientX, y: e.clientY, t: Date.now(), scrub: false };
+      else show(nearest(e.clientX), 'float', false);
+    });
+    hit.addEventListener('pointermove', function (e) {
+      if (e.pointerType !== 'touch') { show(nearest(e.clientX), 'float', false); return; }
+      if (!gesture) return;
+      var dx = e.clientX - gesture.x, dy = e.clientY - gesture.y;
+      if (!gesture.scrub && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) gesture.scrub = true;
+      if (gesture.scrub) show(nearest(e.clientX), 'band', true);
+    });
+    hit.addEventListener('pointerup', function (e) {
+      if (e.pointerType !== 'touch' || !gesture) return;
+      var moved = Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y);
+      if (!gesture.scrub && moved < 8 && Date.now() - gesture.t < 500) show(nearest(e.clientX), 'band', true);
+      gesture = null;
+    });
+    hit.addEventListener('pointercancel', function () { gesture = null; if (api.touch) hide(); });
+    hit.addEventListener('pointerleave', function (e) { if (e.pointerType !== 'touch') hide(); });
+    svg.addEventListener('focus', function () {
+      var viaKeyboard = false;
+      try { viaKeyboard = svg.matches(':focus-visible'); } catch (err) { viaKeyboard = false; }
+      if (viaKeyboard && active < 0) show(years.length - 1, coarse ? 'band' : 'float', false);
+    });
+    svg.addEventListener('blur', hide);
+    svg.addEventListener('keydown', function (e) {
+      var key = e.key, how = coarse ? 'band' : 'float';
+      if (key === 'ArrowRight' || key === 'ArrowUp') show(active < 0 ? years.length - 1 : active + 1, how, false);
+      else if (key === 'ArrowLeft' || key === 'ArrowDown') show(active < 0 ? years.length - 1 : active - 1, how, false);
+      else if (key === 'Home') show(0, how, false);
+      else if (key === 'End') show(years.length - 1, how, false);
+      else if (key === 'Escape') hide();
+      else return;
+      e.preventDefault();
+    });
+  }
+
   /* ---------- Initialisation et redimensionnement ---------- */
   var byId = {};
   payload.indicateurs.forEach(function (ind) { byId[ind.id] = ind; });
 
-  document.querySelectorAll('.chart[data-chart]').forEach(function (host) {
-    var ind = byId[host.getAttribute('data-chart')];
-    if (!ind) return;
-    var lastWidth = 0;
-    function render() {
-      var w = Math.round(host.clientWidth);
-      if (w === lastWidth || w === 0) return;
-      lastWidth = w;
-      drawChart(host, ind);
-    }
-    render();
-    if (typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(render).observe(host);
-    } else {
-      window.addEventListener('resize', render);
-    }
-  });
+  function mount(selector, attr, draw, needs) {
+    document.querySelectorAll(selector).forEach(function (host) {
+      var ind = byId[host.getAttribute(attr)];
+      if (!ind || (needs && !ind[needs])) return;
+      var lastWidth = 0;
+      function render() {
+        var w = Math.round(host.clientWidth);
+        if (w === lastWidth || w === 0) return;
+        lastWidth = w;
+        draw(host, ind);
+      }
+      render();
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(render).observe(host);
+      } else {
+        window.addEventListener('resize', render);
+      }
+    });
+  }
+  mount('.chart[data-chart]', 'data-chart', drawChart);
+  mount('.chart[data-compare]', 'data-compare', drawCompare, 'comparaison');
 })();
