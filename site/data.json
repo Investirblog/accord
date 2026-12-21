@@ -1,9 +1,9 @@
 {
-  "genere_le": "2026-12-20",
+  "genere_le": "2026-12-21",
   "indicateurs": {
     "emploi": {
       "origine": "api",
-      "maj_eurostat": "2026-12-10",
+      "maj_source": "2026-12-10",
       "series": {
         "2019": 70.5,
         "2020": 70.0,
@@ -27,7 +27,7 @@
     },
     "deficit": {
       "origine": "api",
-      "maj_eurostat": "2026-10-21",
+      "maj_source": "2026-10-21",
       "series": {
         "2019": -2.0,
         "2020": -9.0,
@@ -51,7 +51,7 @@
     },
     "recettes": {
       "origine": "api",
-      "maj_eurostat": "2026-10-21",
+      "maj_source": "2026-10-21",
       "series": {
         "2019": 49.7,
         "2020": 49.4,
@@ -73,7 +73,7 @@
     },
     "investissement": {
       "origine": "api",
-      "maj_eurostat": "2026-10-21",
+      "maj_source": "2026-10-21",
       "series": {
         "2019": 2.6,
         "2020": 2.8,
@@ -96,7 +96,7 @@
     },
     "routes": {
       "origine": "api",
-      "maj_eurostat": "2026-11-26",
+      "maj_source": "2026-11-26",
       "series": {
         "2019": 646.0,
         "2020": 499.0,
@@ -116,9 +116,32 @@
         "rythme_requis": -24.5
       }
     },
+    "defense": {
+      "origine": "api",
+      "maj_source": "2026-12-16",
+      "series": {
+        "2019": 0.887,
+        "2020": 1.0059,
+        "2021": 1.0426,
+        "2022": 1.1671,
+        "2023": 1.1723,
+        "2024": 1.276,
+        "2025": 2.0089
+      },
+      "calculs": {
+        "derniere_annee": 2025,
+        "derniere_valeur": 2.0089,
+        "depart_valeur": 1.276,
+        "variation_depuis_depart": 0.73,
+        "rythme_observe": 0.73,
+        "cible": 2,
+        "ecart": -0.01,
+        "annees_restantes": 4
+      }
+    },
     "dette": {
       "origine": "api",
-      "maj_eurostat": "2026-10-21",
+      "maj_source": "2026-10-21",
       "series": {
         "2019": 97.7,
         "2020": 111.4,
