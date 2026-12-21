@@ -156,6 +156,118 @@ class Derive(unittest.TestCase):
             build.derive(ind, {"series": {"2024": 1.0, "2025": 2.0}})
 
 
+class Statut(unittest.TestCase):
+    def st(self, ind, series):
+        return build.derive(ind, {"series": series}).get("statut")
+
+    def test_atteint_quand_le_dernier_chiffre_depasse_l_objectif(self):
+        s = self.st(IND_EMPLOI, {"2024": 79.0, "2026": 81.0})
+        self.assertEqual((s["cle"], s["famille"]), ("atteint", "ok"))
+        s = self.st(IND_ROUTES, {"2024": 470, "2027": 300})   # seuil_max : en dessous = atteint
+        self.assertEqual(s["cle"], "atteint")
+
+    def test_atteint_pile_sur_l_objectif(self):
+        self.assertEqual(self.st(IND_EMPLOI, {"2024": 79.0, "2026": 80.0})["cle"], "atteint")
+
+    def test_dans_les_temps_et_en_retard_selon_la_ligne_droite(self):
+        # départ 72,3 en 2024, objectif 80 en 2029 : ligne droite = 73,84 en 2025
+        s = self.st(IND_EMPLOI, {"2024": 72.3, "2025": 74.0})
+        self.assertEqual((s["cle"], s["famille"]), ("dans_les_temps", "ok"))
+        self.assertEqual(s["ecart_ligne"], 0.2)
+        self.assertIn("73,8\u00a0%", s["detail"])
+        self.assertIn("0,2\u00a0pt d'avance", s["detail"])
+        s = self.st(IND_EMPLOI, {"2024": 72.3, "2025": 72.8})
+        self.assertEqual((s["cle"], s["famille"]), ("en_retard", "ko"))
+        self.assertEqual(s["ecart_ligne"], -1.0)
+        self.assertIn("1,0\u00a0pt de retard", s["detail"])
+
+    def test_seuil_max_la_ligne_descend(self):
+        # départ 470 en 2024, objectif 323 en 2030 : la ligne vaut 445,5 en 2025
+        self.assertEqual(self.st(IND_ROUTES, {"2024": 470, "2025": 440})["cle"], "dans_les_temps")
+        self.assertEqual(self.st(IND_ROUTES, {"2024": 470, "2025": 460})["cle"], "en_retard")
+
+    def test_ecart_invisible_compte_comme_sur_la_ligne(self):
+        # 73,84 attendu, 73,8 relevé : l'écart arrondi est nul, donc pas de « retard » invisible
+        s = self.st(IND_EMPLOI, {"2024": 72.3, "2025": 73.8})
+        self.assertEqual(s["cle"], "dans_les_temps")
+        self.assertEqual(s["ecart_ligne"], 0.0)
+        self.assertIn("sur la ligne droite", s["detail"])
+
+    def test_pas_encore_mesurable_sans_chiffre_apres_le_depart(self):
+        s = self.st(IND_ROUTES, {"2019": 646, "2024": 470})
+        self.assertEqual((s["cle"], s["famille"]), ("pas_encore", "na"))
+        self.assertEqual(self.st(IND_RECETTES, {"2023": 49.0, "2024": 49.7})["cle"], "pas_encore")
+
+    def test_echeance_passee_non_atteinte_est_en_retard(self):
+        s = self.st(IND_EMPLOI, {"2024": 72.3, "2029": 78.0})
+        self.assertEqual(s["cle"], "en_retard")
+        self.assertIn("échéance (2029) est passée", s["detail"])
+
+    def test_objectif_sans_echeance_non_atteint(self):
+        s = self.st(IND_INVEST, {"2024": 2.6, "2025": 2.7})
+        self.assertEqual((s["cle"], s["famille"]), ("pas_atteint", "na"))
+        self.assertEqual(self.st(IND_INVEST, {"2024": 3.1, "2025": 3.2})["cle"], "atteint")
+
+    def test_plafond_respecte_ou_depasse(self):
+        s = self.st(IND_RECETTES, {"2024": 49.7, "2025": 49.2})
+        self.assertEqual((s["cle"], s["libelle"], s["famille"]), ("atteint", "Respecté", "ok"))
+        s = self.st(IND_RECETTES, {"2024": 49.7, "2025": 50.1})
+        self.assertEqual((s["cle"], s["libelle"], s["famille"]), ("en_retard", "Dépassé", "ko"))
+        self.assertIn("0,4\u00a0pt au-dessus", s["detail"])
+
+    def test_pas_de_statut_sans_objectif(self):
+        self.assertIsNone(self.st(IND_DETTE, {"2024": 103.9, "2025": 107.9}))
+
+    def test_le_statut_se_recalcule_quand_les_donnees_changent(self):
+        avant = self.st(IND_EMPLOI, {"2024": 72.3, "2025": 72.8})
+        apres = self.st(IND_EMPLOI, {"2024": 72.3, "2025": 72.8, "2026": 75.5})   # ligne 2026 = 75,38
+        self.assertEqual((avant["cle"], apres["cle"]), ("en_retard", "dans_les_temps"))
+
+    def test_chaque_statut_a_une_icone_et_un_libelle(self):
+        for cle, (libelle, singulier, pluriel, famille) in build.STATUTS.items():
+            self.assertIn(cle, build.ICONES)
+            self.assertIn(famille, ("ok", "ko", "na"))
+            self.assertTrue(libelle and singulier and pluriel)
+
+    def test_pastille_porte_icone_et_mot(self):
+        d = build.derive(IND_EMPLOI, {"series": {"2024": 72.3, "2025": 72.8}})
+        grande = build.render_statut(d, detail=True)
+        self.assertIn("<svg", grande)
+        self.assertIn("En retard", grande)
+        self.assertIn("1,0\u00a0pt de retard", grande)
+        petite = build.render_statut(d, detail=False)
+        self.assertIn("<svg", petite)
+        self.assertIn("En retard", petite)
+        self.assertNotIn("ligne droite", petite)
+        self.assertEqual(build.render_statut({}, detail=True), "")
+
+    def test_dernier_chiffre_colore_seulement_si_le_statut_a_une_couleur(self):
+        d = build.derive(IND_EMPLOI, {"series": {"2024": 72.3, "2025": 72.8}})
+        self.assertIn('class="tone-ko"', build.render_stats(IND_EMPLOI, d))
+        d = build.derive(IND_EMPLOI, {"series": {"2024": 72.3, "2025": 74.0}})
+        self.assertIn('class="tone-ok"', build.render_stats(IND_EMPLOI, d))
+        d = build.derive(IND_ROUTES, {"series": {"2019": 646, "2024": 470}})
+        self.assertNotIn("tone-", build.render_stats(IND_ROUTES, d))   # gris : pas de couleur
+        d = build.derive(IND_DETTE, {"series": {"2024": 103.9, "2025": 107.9}})
+        self.assertNotIn("tone-", build.render_stats(IND_DETTE, d))
+
+    def test_resume_compte_les_statuts(self):
+        objectifs = {"indicateurs": [IND_EMPLOI, IND_INVEST, IND_ROUTES, IND_DETTE]}
+        derived = {
+            "emploi": build.derive(IND_EMPLOI, {"series": {"2024": 72.3, "2025": 72.8}}),
+            "investissement": build.derive(IND_INVEST, {"series": {"2024": 3.1, "2025": 3.2}}),
+            "routes": build.derive(IND_ROUTES, {"series": {"2019": 646, "2024": 470}}),
+            "dette": build.derive(IND_DETTE, {"series": {"2024": 103.9, "2025": 107.9}}),
+        }
+        html = build.render_statut_resume(objectifs, derived)
+        self.assertIn("3 objectifs chiffrés comparés", html)     # la dette (contexte) n'est pas comptée
+        self.assertIn("<strong>1</strong><span>atteint ou respecté</span>", html)
+        self.assertIn("<strong>1</strong><span>en retard ou dépassé</span>", html)
+        self.assertIn("<strong>1</strong><span>pas encore mesurable</span>", html)
+        self.assertNotIn("dans les temps", html)                 # les statuts à zéro sont omis
+        self.assertEqual(build.render_statut_resume({"indicateurs": [IND_DETTE]}, {"dette": derived["dette"]}), "")
+
+
 class Rendering(unittest.TestCase):
     def test_stats_objectif_atteint(self):
         d = build.derive(IND_INVEST, {"series": {"2024": 3.1, "2025": 3.2}})
@@ -481,6 +593,14 @@ class FullBuild(unittest.TestCase):
         self.assertIn("data.worldbank.org/indicator/MS.MIL.XPND.GD.ZS?locations=BE", page)
         libelle = next(i for i in build.load_json(ROOT / "objectifs.json")["indicateurs"] if i["id"] == "defense")["objectif"]["libelle"]
         self.assertIn(build.esc(libelle), page.replace("\u00a0", " "))
+        # chaque objectif chiffré affiche sa pastille sur la tuile et sur la carte, et le bandeau les compte
+        avec_objectif = [i for i in build.load_json(ROOT / "objectifs.json")["indicateurs"] if i.get("objectif")]
+        self.assertEqual(page.count('class="statut mini'), len(avec_objectif) + len(
+            {d["calculs"]["statut"]["cle"] for d in data["indicateurs"].values() if "statut" in d["calculs"]}))
+        self.assertEqual(page.count('<div class="statut st-'), len(avec_objectif))
+        self.assertIn('class="statut-resume"', page)
+        self.assertIn("Pastilles « atteint », « dans les temps », « en retard »", page)
+        self.assertNotIn("statut", data["indicateurs"]["dette"]["calculs"])
         self.assertEqual(data["indicateurs"]["emploi"]["origine"], "seed")
         self.assertEqual(data["indicateurs"]["routes"]["calculs"]["ecart"], 147)
 

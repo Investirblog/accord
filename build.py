@@ -269,8 +269,7 @@ def rate(ind: dict, x: float) -> str:
 # Calculs dérivés
 # --------------------------------------------------------------------------
 
-def derive(ind: dict, entry: dict) -> dict:
-    """Écarts et rythmes. « ecart » > 0 signifie qu'il reste du chemin à parcourir."""
+def _derive(ind: dict, entry: dict) -> dict:
     series = {int(k): v for k, v in entry["series"].items()}
     last_year = max(series)
     last = series[last_year]
@@ -307,6 +306,86 @@ def derive(ind: dict, entry: dict) -> dict:
     return out
 
 
+def derive(ind: dict, entry: dict) -> dict:
+    """Écarts, rythmes et statut. « ecart » > 0 signifie qu'il reste du chemin à parcourir."""
+    out = _derive(ind, entry)
+    s = statut(ind, out)
+    if s:
+        out["statut"] = s
+    return out
+
+
+# --------------------------------------------------------------------------
+# Statut d'un objectif : règle mécanique, recalculée à chaque mise à jour
+# --------------------------------------------------------------------------
+
+# clé : (libellé, résumé au singulier, résumé au pluriel, famille de couleur)
+STATUTS = {
+    "atteint": ("Atteint", "atteint ou respecté", "atteints ou respectés", "ok"),
+    "dans_les_temps": ("Dans les temps", "dans les temps", "dans les temps", "ok"),
+    "en_retard": ("En retard", "en retard ou dépassé", "en retard ou dépassés", "ko"),
+    "pas_encore": ("Pas encore mesurable", "pas encore mesurable", "pas encore mesurables", "na"),
+    "pas_atteint": ("Pas encore atteint", "pas encore atteint, sans échéance", "pas encore atteints, sans échéance", "na"),
+}
+
+
+def statut(ind: dict, d: dict) -> dict | None:
+    """Position du dernier chiffre par rapport à l'objectif.
+
+    - « atteint » : le dernier chiffre est au niveau de l'objectif ou au-delà ;
+    - sinon on trace une ligne droite entre la valeur de l'année de départ et l'objectif à son
+      échéance : « dans les temps » si le dernier chiffre est du bon côté de cette ligne,
+      « en retard » sinon (ou si l'échéance est passée) ;
+    - « pas encore mesurable » : aucun chiffre postérieur à l'année de départ ;
+    - « pas encore atteint » : objectif sans échéance, pas encore atteint.
+    Pour un plafond (niveau de départ à ne pas dépasser) : « respecté » ou « dépassé ».
+    La ligne droite est un repère calculé ici, pas une trajectoire officielle ni une prévision."""
+    obj = ind.get("objectif")
+    if not obj or "depart_valeur" not in d:
+        return None
+    dec = ind["decimales"]
+    depart, annee_dernier, dernier = ind["depart"], d["derniere_annee"], d["derniere_valeur"]
+    depart_valeur = d["depart_valeur"]
+    kind, annee = obj["type"], obj.get("annee")
+
+    def res(cle: str, detail: str, libelle: str | None = None, ecart_ligne: float | None = None) -> dict:
+        out = {"cle": cle, "libelle": libelle or STATUTS[cle][0], "famille": STATUTS[cle][3], "detail": detail}
+        if ecart_ligne is not None:
+            out["ecart_ligne"] = ecart_ligne
+        return out
+
+    mesure = f"{val(ind, dernier)} en {annee_dernier}"
+    pas_encore = res("pas_encore", f"Aucun chiffre postérieur à {depart} n'est encore publié : rien à comparer.")
+
+    if kind == "plafond_depart":
+        if annee_dernier <= depart:
+            return pas_encore
+        if d["ecart"] <= 0:
+            return res("atteint", f"{mesure} : au niveau de {depart} ({val(ind, depart_valeur)}) ou en dessous.",
+                       libelle="Respecté")
+        return res("en_retard", f"{mesure} : {delta(ind, d['ecart'])} au-dessus du niveau de {depart} "
+                                f"({val(ind, depart_valeur)}).", libelle="Dépassé")
+
+    quand = f" d'ici {annee}" if annee else ""
+    if d["ecart"] <= 0:
+        return res("atteint", f"{mesure} : l'objectif de {val_pretty(ind, obj['valeur'])}{quand} est déjà atteint.")
+    if annee_dernier <= depart:
+        return pas_encore
+    if not annee:
+        return res("pas_atteint", f"{mesure}. L'accord ne fixe pas d'échéance : {delta(ind, d['ecart'])} à parcourir.")
+    if annee_dernier >= annee:
+        return res("en_retard", f"L'échéance ({annee}) est passée : {mesure}, objectif {val_pretty(ind, obj['valeur'])}.")
+    ligne = depart_valeur + (obj["valeur"] - depart_valeur) * (annee_dernier - depart) / (annee - depart)
+    avance = (dernier - ligne) if kind == "seuil_min" else (ligne - dernier)
+    avance = round(avance, dec)   # on juge ce que le lecteur voit : pas d'écart « invisible »
+    repere = f"{mesure}, contre {val(ind, ligne)} sur la ligne droite de {depart} à {annee}"
+    if avance > 0:
+        return res("dans_les_temps", f"{repere} : {delta(ind, avance)} d'avance.", ecart_ligne=avance)
+    if avance == 0:
+        return res("dans_les_temps", f"{mesure} : sur la ligne droite de {depart} à {annee}.", ecart_ligne=0.0)
+    return res("en_retard", f"{repere} : {delta(ind, -avance)} de retard.", ecart_ligne=avance)
+
+
 # --------------------------------------------------------------------------
 # Rendu HTML
 # --------------------------------------------------------------------------
@@ -339,6 +418,58 @@ def render_chart_key(ind: dict, derived: dict) -> str:
     return '<p class="key">' + " ".join(f"<span>{i}</span>" for i in items) + "</p>"
 
 
+# Icônes de statut : la forme porte le sens, la couleur le renforce (jamais la couleur seule).
+ICONES = {
+    "atteint": '<circle class="f" cx="8" cy="8" r="7"/><path class="w" d="M4.6 8.3l2.2 2.2 4.6-4.9"/>',
+    "dans_les_temps": '<circle class="s" cx="8" cy="8" r="6.2"/><path class="s" d="M5.9 10.1l4.2-4.2M6.7 5.9h3.4v3.4"/>',
+    "en_retard": '<path class="f fs" d="M8 2l6.2 11.2H1.8z"/><path class="w" d="M8 6.2v3.3"/><circle class="wf" cx="8" cy="11.5" r=".9"/>',
+    "pas_encore": '<circle class="s dash" cx="8" cy="8" r="6.2"/><path class="s" d="M8 4.8V8l2.2 1.5"/>',
+    "pas_atteint": '<circle class="s dash" cx="8" cy="8" r="6.2"/><path class="s" d="M8 4.8V8l2.2 1.5"/>',
+}
+
+
+def icone(cle: str) -> str:
+    return f'<svg class="ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">{ICONES[cle]}</svg>'
+
+
+def render_statut(d: dict, *, detail: bool) -> str:
+    """Pastille de statut : icône + mot (+ phrase d'explication sur les grandes cartes)."""
+    s = d.get("statut")
+    if not s:
+        return ""
+    fam, cle = s["famille"], s["cle"]
+    if not detail:
+        return f'<p class="statut mini st-{fam} s-{cle}">{icone(cle)}<strong>{esc(s["libelle"])}</strong></p>'
+    return (f'<div class="statut st-{fam} s-{cle}">{icone(cle)}'
+            f'<p><strong>{esc(s["libelle"])}</strong> <span class="why">{esc(s["detail"])}</span></p></div>')
+
+
+def tone(d: dict) -> str:
+    """Classe de couleur du dernier chiffre : vert ou rouge seulement si le statut en porte une."""
+    s = d.get("statut")
+    return f" tone-{s['famille']}" if s and s["famille"] in ("ok", "ko") else ""
+
+
+def render_statut_resume(objectifs: dict, derived: dict) -> str:
+    comptes: dict[str, int] = {}
+    for ind in objectifs["indicateurs"]:
+        s = derived[ind["id"]].get("statut")
+        if s:
+            comptes[s["cle"]] = comptes.get(s["cle"], 0) + 1
+    if not comptes:
+        return ""
+    total = sum(comptes.values())
+    puces = "".join(
+        f'<li class="statut mini st-{STATUTS[cle][3]} s-{cle}">{icone(cle)}<strong>{n}</strong>'
+        f'<span>{esc(STATUTS[cle][1] if n <= 1 else STATUTS[cle][2])}</span></li>'
+        for cle in STATUTS if (n := comptes.get(cle, 0)))
+    return (f'<div class="statut-resume"><p class="lead">{total} {plural(total, "objectif chiffré", "objectifs chiffrés")} '
+            f'comparé{"" if total <= 1 else "s"} à une statistique officielle :</p><ul>{puces}</ul>'
+            '<p class="note">Position du dernier chiffre par rapport à l\'objectif, ou à une ligne droite '
+            'entre 2024 et l\'échéance. C\'est un repère calculé par ce site, pas un verdict ni une prévision : '
+            '<a href="#methode">comment c\'est calculé</a>.</p></div>')
+
+
 def render_stats(ind: dict, derived: dict) -> str:
     obj = ind.get("objectif")
     cells = []
@@ -347,7 +478,10 @@ def render_stats(ind: dict, derived: dict) -> str:
             cells.append((f"Départ ({ind['depart']})", val(ind, derived["depart_valeur"])))
     else:
         cells.append((f"Référence ({ind['reference_annee']})", val(ind, derived["reference_valeur"])))
-    cells.append((f"Dernier chiffre ({derived['derniere_annee']})", val(ind, derived["derniere_valeur"])))
+    dernier = val(ind, derived["derniere_valeur"])
+    if tone(derived):
+        dernier = f'<span class="{tone(derived).strip()}">{dernier}</span>'
+    cells.append((f"Dernier chiffre ({derived['derniere_annee']})", dernier))
     if obj and obj["type"] in ("seuil_min", "seuil_max"):
         ecart = derived["ecart"]
         if ecart > 0:
@@ -430,6 +564,7 @@ def render_card(ind: dict, entry: dict, derived: dict, objectifs: dict) -> str:
 <article class="card th-{esc(ind['theme'])}" id="{esc(ind['id'])}">
   <header><p class="theme-tag"><span class="dot"></span>{esc(theme_name(objectifs, ind['theme']))}</p><h3>{esc(ind['titre'])}</h3><p class="sub">{esc(ind['sous_titre'])}</p></header>
   {head}
+  {render_statut(derived, detail=True)}
   {render_stats(ind, derived)}
   {render_pace(ind, derived)}
   <div class="chart" data-chart="{esc(ind['id'])}" role="group" aria-label="{esc(chart_aria(ind, entry))}"></div>
@@ -477,7 +612,8 @@ def render_tiles(objectifs: dict, data: dict, derived: dict) -> str:
             f'<a class="tile th-{esc(ind["theme"])}" href="#{esc(ind["id"])}">'
             f'<p class="theme-tag"><span class="dot"></span>{esc(theme_name(objectifs, ind["theme"]))}</p>'
             f'<h3>{esc(ind["titre"])}</h3>'
-            f'<p class="big">{val(ind, d["derniere_valeur"])} <span class="when">{d["derniere_annee"]}</span></p>'
+            f'<p class="big{tone(d)}">{val(ind, d["derniere_valeur"])} <span class="when">{d["derniere_annee"]}</span></p>'
+            f'{render_statut(d, detail=False)}'
             f'<p class="goal">{tile_goal(ind, d)}</p>'
             f'{sparkline(entry)}</a>'
         )
@@ -608,6 +744,7 @@ def render_methode(site: dict, objectifs: dict) -> str:
     return f"""
 <ul class="methode">
   <li><strong>Point de départ.</strong> 2024 est la dernière année complète avant la législature, qui a débuté début 2025.</li>
+  <li><strong>Pastilles « atteint », « dans les temps », « en retard ».</strong> Elles sont recalculées par ce site à chaque mise à jour, avec une règle mécanique. « Atteint » : le dernier chiffre est au niveau de l'objectif ou au-delà. Sinon, on trace une ligne droite entre la valeur de 2024 et l'objectif à son échéance : « dans les temps » si le dernier chiffre est du bon côté de cette ligne, « en retard » s'il ne l'est pas (ou si l'échéance est passée). « Pas encore mesurable » : aucun chiffre postérieur à 2024 n'est publié. Pour les recettes, l'accord fixe un plafond (le niveau de 2024) : « respecté » ou « dépassé ». Cette ligne droite n'est ni une trajectoire officielle ni une prévision : l'effet d'une réforme est rarement linéaire, et un seul chiffre annuel peut être révisé. La couleur n'est jamais seule : chaque pastille porte une icône et un mot.</li>
   <li><strong>Rythmes requis.</strong> Ce sont des moyennes linéaires calculées par ce site, pas une trajectoire officielle ni une prévision.</li>
   <li><strong>Un écart n'est pas un verdict.</strong> Ces indicateurs dépendent de la conjoncture, des entités fédérées et de décisions antérieures. Le site ne désigne pas de responsable et ne prédit pas si un objectif sera atteint.</li>
   <li><strong>Périmètres.</strong> Quand l'indicateur ne recouvre pas exactement l'objectif (solde public, recettes, investissements, défense), la carte le dit.</li>
@@ -731,6 +868,7 @@ def render_page(objectifs: dict, mesures: dict, site: dict, data: dict, today: d
         "%%SOCIAL%%": render_social(site),
         "%%HERO_STATS%%": render_hero_stats(objectifs, mesures),
         "%%MAJ%%": date_fr(today),
+        "%%STATUT_RESUME%%": render_statut_resume(objectifs, derived),
         "%%TILES%%": render_tiles(objectifs, data, derived),
         "%%CARDS_MAIN%%": cards,
         "%%MESURES%%": table,

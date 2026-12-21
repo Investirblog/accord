@@ -13,6 +13,12 @@
   --deco2: #dd4f93;
   --grad: linear-gradient(90deg, var(--accent), var(--deco) 60%, var(--deco2));
   --series: var(--accent);
+  /* statuts : couleurs réservées (vert = atteint / dans les temps, rouge = en retard), toujours
+     accompagnées d'une icône et d'un mot. Les variantes « -ink » servent au texte (contraste ≥ 4,5:1). */
+  --ok: #0aac23;
+  --ok-ink: #006c10;
+  --ko: #dc3c3d;
+  --ko-ink: #b42318;
   --radius: 12px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
@@ -27,6 +33,8 @@
     --accent: #338ced;
     --deco: #9887ef;
     --deco2: #e86aa6;
+    --ok-ink: #53c556;
+    --ko-ink: #ff7b7c;
   }
 }
 * { box-sizing: border-box; }
@@ -334,4 +342,63 @@ ul.sources-list li { margin: 2px 0; }
   content: ""; position: absolute; top: -1px; left: -1px; right: -1px; height: 4px;
   border-radius: var(--radius) var(--radius) 0 0;
   background: var(--grad);
+}
+
+/* Statuts des objectifs : pastille = icône + mot (+ explication sur les grandes cartes) */
+.statut { --st: var(--ink2); --st-ink: var(--ink2); }
+.statut.st-ok { --st: var(--ok); --st-ink: var(--ok-ink); }
+.statut.st-ko { --st: var(--ko); --st-ink: var(--ko-ink); }
+.statut {
+  display: flex; align-items: flex-start; gap: 9px;
+  margin: 0 0 12px; padding: 9px 12px;
+  background: var(--surface);
+  border: 1px solid var(--grid);
+  border-left: 4px solid var(--st);
+  border-radius: 10px;
+}
+@supports (background: color-mix(in srgb, red 10%, white)) {
+  .statut { background: color-mix(in srgb, var(--st) 9%, var(--surface)); border-color: color-mix(in srgb, var(--st) 30%, var(--grid)); border-left-color: var(--st); }
+}
+.statut p { margin: 0; font-size: 14px; line-height: 1.4; }
+.statut strong { color: var(--st-ink); font-weight: 700; }
+.statut:not(.mini) p strong { display: block; }
+.statut .why { color: var(--ink2); }
+.statut .ico { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.ico .f { fill: var(--st); }
+.ico .fs { stroke: var(--st); stroke-width: 1.6; stroke-linejoin: round; }
+.ico .s { fill: none; stroke: var(--st); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ico .dash { stroke-dasharray: 2.6 2.1; stroke-width: 1.6; }
+.ico .w { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ico .wf { fill: #fff; stroke: none; }
+.statut.mini {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 2px 0 6px; padding: 3px 10px 3px 8px;
+  border: 1px solid var(--st); border-left-width: 1px; border-radius: 999px;
+  font-size: 13px; line-height: 1.3; align-self: flex-start;
+}
+@supports (background: color-mix(in srgb, red 10%, white)) {
+  .statut.mini { border-color: color-mix(in srgb, var(--st) 45%, var(--grid)); border-left-color: color-mix(in srgb, var(--st) 45%, var(--grid)); }
+}
+.statut.mini .ico { width: 15px; height: 15px; margin: 0; }
+.statut.mini strong { font-size: 13px; }
+.tone-ok { color: var(--ok-ink); }
+.tone-ko { color: var(--ko-ink); }
+
+.statut-resume { margin: 0 0 18px; }
+.statut-resume .lead { margin: 0 0 8px; font-weight: 600; }
+.statut-resume ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.statut-resume .statut.mini { margin: 0; font-size: 14px; }
+.statut-resume .statut.mini strong { font-size: 15px; color: var(--ink); }
+.statut-resume .statut.mini span { color: var(--ink); }
+.statut-resume .note { margin: 0; color: var(--ink2); font-size: 13px; max-width: 70ch; }
+@media (max-width: 520px) {
+  .statut { padding: 8px 10px; }
+  .statut p { font-size: 13px; }
+  .statut.mini { font-size: 12px; padding: 2px 8px 2px 6px; }
+  .statut.mini strong { font-size: 12px; }
+}
+@media (forced-colors: active) {
+  .statut { border: 1px solid CanvasText; }
+  .ico .f { fill: CanvasText; }
+  .ico .s, .ico .fs { stroke: CanvasText; }
 }
