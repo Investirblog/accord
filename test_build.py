@@ -332,6 +332,61 @@ class FetchLive(unittest.TestCase):
         self.assertEqual(out["series"][2025], 3.0)
 
 
+class WorldBank(unittest.TestCase):
+    PAYLOAD = [
+        {"page": 1, "pages": 1, "per_page": 200, "total": 4, "lastupdated": "2026-12-16"},
+        [
+            {"date": "2025", "value": 2.0088938712},
+            {"date": "2024", "value": 1.2760212539},
+            {"date": "2023", "value": None},          # année sans valeur : ignorée
+            {"date": "2022", "value": 1.1670931399},
+        ],
+    ]
+
+    def test_parse_keeps_values_and_update_date(self):
+        out = build.parse_worldbank(self.PAYLOAD)
+        self.assertEqual(out["series"], {2025: 2.0089, 2024: 1.276, 2022: 1.1671})
+        self.assertEqual(out["flags"], {})
+        self.assertEqual(out["maj"], "2026-12-16")
+
+    def test_parse_rejects_error_answers(self):
+        erreur = [{"message": [{"id": "120", "key": "Invalid value", "value": "paramètre invalide"}]}]
+        for mauvais in (erreur, [], {"a": 1}, [{"lastupdated": "x"}, None], [{"lastupdated": "x"}, [{"date": "2024", "value": None}]]):
+            with self.assertRaises(ValueError):
+                build.parse_worldbank(mauvais)
+
+    def test_fetch_live_calls_the_world_bank_api(self):
+        calls = []
+
+        class Resp:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self): return json.dumps(WorldBank.PAYLOAD).encode()
+
+        def opener(request, timeout):
+            calls.append(request.full_url)
+            return Resp()
+
+        source = {"fournisseur": "worldbank", "indicateur": "MS.MIL.XPND.GD.ZS", "pays": "BE"}
+        out = build.fetch_live(source, 2019, opener=opener)
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(calls[0].startswith("https://api.worldbank.org/v2/country/BE/indicator/MS.MIL.XPND.GD.ZS?"))
+        self.assertIn("format=json", calls[0])
+        self.assertIn("date=2019:", calls[0])
+        self.assertEqual(out["series"][2025], 2.0089)
+
+    def test_source_ref_and_origin_note_name_the_right_provider(self):
+        wb = {"fournisseur": "worldbank", "indicateur": "MS.MIL.XPND.GD.ZS", "pays": "BE"}
+        eu = {"jeu": "lfsa_ergan", "params": {}}
+        self.assertEqual(build.source_ref(wb)[0], "MS.MIL.XPND.GD.ZS")
+        self.assertIn("worldbank.org", build.source_ref(wb)[1])
+        self.assertEqual(build.source_ref(eu)[0], "lfsa_ergan")
+        self.assertIn("eurostat", build.source_ref(eu)[1])
+        entry = {"origine": "api", "maj": "2026-12-16"}
+        self.assertIn("par la Banque mondiale le 16 décembre 2026", build.origin_note(entry, wb))
+        self.assertIn("par Eurostat le 16 décembre 2026", build.origin_note(entry, eu))
+
+
 class Config(unittest.TestCase):
     """Garde-fous sur les fichiers de configuration versionnés."""
 
@@ -415,10 +470,17 @@ class FullBuild(unittest.TestCase):
         )
         for needle in needles:
             self.assertIn(needle, page)
-        for key in ("emploi", "deficit", "recettes", "investissement", "routes", "dette"):
+        cles = [i["id"] for i in build.load_json(ROOT / "objectifs.json")["indicateurs"]]
+        self.assertIn("defense", cles)
+        for key in cles:
             self.assertIn(f'id="{key}"', page)   # carte
             self.assertIn(f'href="#{key}"', page)  # tuile de la vue d'ensemble
-        self.assertEqual(page.count('class="spark"'), 6)
+        self.assertEqual(page.count('class="spark"'), len(cles))
+        # la carte « défense » vient de la Banque mondiale, pas d'Eurostat
+        self.assertIn("MS.MIL.XPND.GD.ZS", page)
+        self.assertIn("data.worldbank.org/indicator/MS.MIL.XPND.GD.ZS?locations=BE", page)
+        libelle = next(i for i in build.load_json(ROOT / "objectifs.json")["indicateurs"] if i["id"] == "defense")["objectif"]["libelle"]
+        self.assertIn(build.esc(libelle), page.replace("\u00a0", " "))
         self.assertEqual(data["indicateurs"]["emploi"]["origine"], "seed")
         self.assertEqual(data["indicateurs"]["routes"]["calculs"]["ecart"], 147)
 

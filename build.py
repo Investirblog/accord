@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Génère la page « GovMonitor — L'accord Arizona à l'épreuve des chiffres ».
 
-Principe : récupérer les séries officielles (API Eurostat), les mettre en regard
+Principe : récupérer les séries officielles (API Eurostat, et Banque mondiale pour la défense), les mettre en regard
 des objectifs chiffrés de l'accord (objectifs.json) et écrire une page HTML
 autonome dans site/ (aucune dépendance externe : bibliothèque standard).
 
@@ -33,6 +33,9 @@ API = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/"
 APERCU = ROOT / "assets" / "apercu.png"   # image d'aperçu pour les réseaux sociaux (1200 × 630)
 APERCU_LARGEUR, APERCU_HAUTEUR = 1200, 630
 BROWSER = "https://ec.europa.eu/eurostat/databrowser/view/{jeu}/default/table?lang=fr"
+WB_API = "https://api.worldbank.org/v2/country/{pays}/indicator/{indicateur}?format=json&per_page=200&date={debut}:{fin}"
+WB_SITE = "https://data.worldbank.org/indicator/{indicateur}?locations={pays}"
+FOURNISSEURS = {"eurostat": "Eurostat", "worldbank": "la Banque mondiale"}
 UA = "govmonitor/1.1 (script de build)"
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
         "août", "septembre", "octobre", "novembre", "décembre"]
@@ -93,18 +96,42 @@ def parse_jsonstat(obj: dict) -> dict:
     return {"series": series, "flags": flags, "maj": updated}
 
 
+def parse_worldbank(payload) -> dict:
+    """Extrait {année: valeur} de la réponse JSON de l'API de la Banque mondiale.
+
+    La réponse est une liste [métadonnées, observations]. En cas d'erreur, l'API renvoie
+    un seul élément contenant « message » : on le refuse."""
+    if not isinstance(payload, list) or len(payload) < 2 or not payload[1]:
+        raise ValueError("réponse inattendue de la Banque mondiale")
+    series = {}
+    for obs in payload[1]:
+        if obs.get("value") is None:
+            continue
+        series[int(str(obs["date"])[:4])] = round(float(obs["value"]), 4)
+    if not series:
+        raise ValueError("aucune valeur dans la réponse")
+    updated = str((payload[0] or {}).get("lastupdated") or "")[:10] or None
+    return {"series": series, "flags": {}, "maj": updated}
+
+
 def fetch_live(source: dict, depuis: int, timeout: int = 30, retries: int = 3,
                opener=urllib.request.urlopen) -> dict:
-    params = dict(source["params"])
-    params.update({"format": "JSON", "lang": "EN", "sinceTimePeriod": str(depuis)})
-    url = API + source["jeu"] + "?" + urllib.parse.urlencode(params)
+    if source.get("fournisseur") == "worldbank":
+        url = WB_API.format(pays=source["pays"], indicateur=source["indicateur"],
+                            debut=depuis, fin=dt.date.today().year)
+        parse = parse_worldbank
+    else:
+        params = dict(source["params"])
+        params.update({"format": "JSON", "lang": "EN", "sinceTimePeriod": str(depuis)})
+        url = API + source["jeu"] + "?" + urllib.parse.urlencode(params)
+        parse = parse_jsonstat
     last_error: Exception | None = None
     for attempt in range(retries):
         try:
             request = urllib.request.Request(url, headers={"User-Agent": UA})
             with opener(request, timeout=timeout) as response:
                 payload = json.loads(response.read().decode("utf-8"))
-            parsed = parse_jsonstat(payload)
+            parsed = parse(payload)
             if len(parsed["series"]) < 3:
                 raise ValueError("série trop courte")
             return parsed
@@ -112,6 +139,17 @@ def fetch_live(source: dict, depuis: int, timeout: int = 30, retries: int = 3,
             last_error = exc
             time.sleep(2 * (attempt + 1))
     raise RuntimeError(f"échec après {retries} essais : {last_error}")
+
+
+def source_fournisseur(source: dict) -> str:
+    return source.get("fournisseur", "eurostat")
+
+
+def source_ref(source: dict) -> tuple[str, str]:
+    """(texte, adresse) du lien vers le jeu de données d'origine."""
+    if source_fournisseur(source) == "worldbank":
+        return source["indicateur"], WB_SITE.format(indicateur=source["indicateur"], pays=source["pays"])
+    return source["jeu"], BROWSER.format(jeu=source["jeu"])
 
 
 def resolve_data(indicateurs: list[dict], depuis: int, seed: dict, cache: dict,
@@ -355,10 +393,11 @@ def render_table(ind: dict, entry: dict) -> str:
     )
 
 
-def origin_note(entry: dict) -> str:
+def origin_note(entry: dict, source: dict | None = None) -> str:
     origine = entry["origine"]
     maj = parse_iso(entry.get("maj"))
-    maj_txt = f", jeu de données mis à jour par Eurostat le {date_fr(maj)}" if maj else ""
+    nom = FOURNISSEURS[source_fournisseur(source or {})]
+    maj_txt = f", jeu de données mis à jour par {nom} le {date_fr(maj)}" if maj else ""
     if origine == "api":
         return f"récupéré automatiquement{maj_txt}"
     recupere = parse_iso(entry.get("recupere"))
@@ -386,7 +425,7 @@ def render_card(ind: dict, entry: dict, derived: dict, objectifs: dict) -> str:
         head = f'<p class="objectif"><span class="tag">Contexte</span> {esc(ind["note_contexte"])}</p>'
     limits = "".join(f"<li>{esc(t)}</li>" for t in ind.get("limites", []))
     limits_html = f'<ul class="limites">{limits}</ul>' if limits else ""
-    jeu = ind["source"]["jeu"]
+    jeu, jeu_url = source_ref(ind["source"])
     return f"""
 <article class="card th-{esc(ind['theme'])}" id="{esc(ind['id'])}">
   <header><p class="theme-tag"><span class="dot"></span>{esc(theme_name(objectifs, ind['theme']))}</p><h3>{esc(ind['titre'])}</h3><p class="sub">{esc(ind['sous_titre'])}</p></header>
@@ -397,7 +436,7 @@ def render_card(ind: dict, entry: dict, derived: dict, objectifs: dict) -> str:
   {render_chart_key(ind, derived)}
   {render_table(ind, entry)}
   {limits_html}
-  <p class="source">Source : {esc(ind['source']['libelle'])} (<a href="{esc(BROWSER.format(jeu=jeu))}" rel="noopener">{esc(jeu)}</a>) — {esc(origin_note(entry))}.</p>
+  <p class="source">Source : {esc(ind['source']['libelle'])} (<a href="{esc(jeu_url)}" rel="noopener">{esc(jeu)}</a>) — {esc(origin_note(entry, ind["source"]))}.</p>
 </article>"""
 
 
@@ -564,16 +603,16 @@ def render_banner(site: dict) -> str:
 
 def render_methode(site: dict, objectifs: dict) -> str:
     ds = "".join(
-        f'<li>{esc(i["titre"])} : <a href="{esc(BROWSER.format(jeu=i["source"]["jeu"]))}" rel="noopener">{esc(i["source"]["jeu"])}</a>'
+        f'<li>{esc(i["titre"])} : <a href="{esc(source_ref(i["source"])[1])}" rel="noopener">{esc(source_ref(i["source"])[0])}</a>'
         f' — {esc(i["source"]["libelle"])}</li>' for i in objectifs["indicateurs"])
     return f"""
 <ul class="methode">
   <li><strong>Point de départ.</strong> 2024 est la dernière année complète avant la législature, qui a débuté début 2025.</li>
   <li><strong>Rythmes requis.</strong> Ce sont des moyennes linéaires calculées par ce site, pas une trajectoire officielle ni une prévision.</li>
   <li><strong>Un écart n'est pas un verdict.</strong> Ces indicateurs dépendent de la conjoncture, des entités fédérées et de décisions antérieures. Le site ne désigne pas de responsable et ne prédit pas si un objectif sera atteint.</li>
-  <li><strong>Périmètres.</strong> Quand l'indicateur ne recouvre pas exactement l'objectif (solde public, recettes, investissements), la carte le dit.</li>
+  <li><strong>Périmètres.</strong> Quand l'indicateur ne recouvre pas exactement l'objectif (solde public, recettes, investissements, défense), la carte le dit.</li>
   <li><strong>Choix de lecture.</strong> Quand l'accord ne précise pas une année de référence ou un agrégat, la carte indique le choix retenu et son effet.</li>
-  <li><strong>Mise à jour.</strong> Les séries sont récupérées chaque semaine sur l'API Eurostat. Si elle ne répond pas, le dernier jeu valide est conservé et son origine est indiquée sous chaque graphique.</li>
+  <li><strong>Mise à jour.</strong> Les séries sont récupérées chaque semaine sur l'API d'Eurostat et, pour les dépenses de défense, sur celle de la Banque mondiale. Si une API ne répond pas, le dernier jeu valide est conservé et son origine est indiquée sous chaque graphique.</li>
   <li><strong>Échéancier.</strong> Chaque statut est vérifié à la main sur des sources citées, à la date indiquée. « Constaté » : la mesure est en vigueur. « Adopté » : votée, pas encore appliquée. « En cours » : mise en œuvre commencée. « À confirmer » : l'échéance annoncée est passée et le contrôle n'a pas encore été fait. Aucune mesure n'est déclarée réalisée sans source.</li>
   <li><strong>Ce site suit un texte, pas un gouvernement.</strong> Les statistiques se mettent à jour seules. La liste des objectifs et des mesures est tenue à la main à partir de l'accord de coalition du 31 janvier 2025 : elle reste valable quel que soit l'avenir du gouvernement, et un nouvel accord demanderait un nouveau travail de lecture.</li>
   <li><strong>Ce qui n'est pas suivi.</strong> Les engagements sans statistique officielle gratuite et exploitable (par exemple le rail belge, confidentiel chez Eurostat) apparaissent dans l'échéancier, sans courbe.</li>
@@ -581,7 +620,7 @@ def render_methode(site: dict, objectifs: dict) -> str:
 <p class="sources-list"><strong>Texte de l'accord :</strong>
   <a href="{esc(site['accord']['page_officielle'])}" rel="noopener">page officielle</a> ·
   <a href="{esc(site['accord']['pdf'])}" rel="noopener">PDF utilisé pour les citations</a> (numéros de page imprimés du document).</p>
-<p class="sources-list"><strong>Données :</strong> Eurostat, réutilisation libre avec mention de la source.</p>
+<p class="sources-list"><strong>Données :</strong> Eurostat et Banque mondiale (d'après SIPRI pour la défense), réutilisation libre avec mention de la source.</p>
 <ul class="sources-list">{ds}</ul>"""
 
 
@@ -717,7 +756,7 @@ def render_page(objectifs: dict, mesures: dict, site: dict, data: dict, today: d
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--offline", action="store_true", help="n'appelle pas l'API Eurostat")
+    parser.add_argument("--offline", action="store_true", help="n'appelle aucune API")
     parser.add_argument("--require-live", action="store_true", help="échoue si une série n'est pas récupérée en direct")
     parser.add_argument("--today", help="date du build (AAAA-MM-JJ), pour les tests")
     parser.add_argument("--out", default="site", help="dossier de sortie (défaut : site)")
@@ -744,7 +783,7 @@ def main(argv=None) -> int:
     public = {
         "genere_le": today.isoformat(),
         "indicateurs": {
-            key: {"origine": entry["origine"], "maj_eurostat": entry.get("maj"),
+            key: {"origine": entry["origine"], "maj_source": entry.get("maj"),
                   "series": {y: v for y, v in sorted(entry["series"].items(), key=lambda kv: int(kv[0]))},
                   "calculs": derived[key]}
             for key, entry in data.items()
@@ -755,7 +794,7 @@ def main(argv=None) -> int:
         cache_path.write_text(json.dumps(new_cache, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     for key, entry in data.items():
-        print(f"{key}: {entry['origine']} (maj Eurostat {entry.get('maj')})")
+        print(f"{key}: {entry['origine']} (maj source {entry.get('maj')})")
     if args.require_live and fallbacks:
         print(f"Séries non récupérées en direct : {', '.join(fallbacks)}", file=sys.stderr)
         return 2

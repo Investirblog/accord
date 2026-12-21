@@ -12,6 +12,10 @@
     {
       "id": "routes",
       "nom": "Sécurité routière"
+    },
+    {
+      "id": "defense",
+      "nom": "Défense"
     }
   ],
   "indicateurs": [
@@ -174,6 +178,33 @@
         "L'accord ne précise pas l'année de référence. Nous prenons 2019 (646 morts), l'année de référence de l'objectif européen : la cible est donc 323. Si la moitié de 2024 était visée (470), la cible serait de 235.",
         "L'accord vise aussi « zéro mort » d'ici 2050.",
         "Eurostat publie ces chiffres avec environ un an de décalage : le dernier chiffre connu peut être plus ancien que sur les autres cartes."
+      ]
+    },
+    {
+      "id": "defense",
+      "theme": "defense",
+      "titre": "Dépenses de défense",
+      "sous_titre": "Dépenses militaires, en % du PIB",
+      "decimales": 1,
+      "source": {
+        "fournisseur": "worldbank",
+        "indicateur": "MS.MIL.XPND.GD.ZS",
+        "pays": "BE",
+        "libelle": "Banque mondiale, d'après l'institut SIPRI (dépenses militaires)"
+      },
+      "depart": 2024,
+      "objectif": {
+        "type": "seuil_min",
+        "valeur": 2,
+        "annee": 2029,
+        "libelle": "2 % du PIB d'ici 2029 au plus tard",
+        "citation": "2 % du PIB pour les dépenses de défense d'ici 2029",
+        "page": "p. 188"
+      },
+      "limites": [
+        "Définition de l'institut SIPRI, reprise par la Banque mondiale. Elle est proche de celle de l'OTAN, à laquelle l'accord se réfère (engagements des sommets de Madrid, Vilnius et Washington), mais pas identique : les chiffres publiés par l'OTAN peuvent différer.",
+        "L'accord fixe aussi une marche suivante : 2,5 % du PIB en 2034 au plus tard (p. 188).",
+        "Les chiffres les plus récents peuvent être révisés."
       ]
     },
     {

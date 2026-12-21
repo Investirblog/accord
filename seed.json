@@ -1,5 +1,5 @@
 {
-  "_note": "Valeurs de secours (copie des données Eurostat récupérées en direct le 2026-12-20). Le build les remplace par les données en direct dès qu'il peut joindre l'API ; le dernier jeu valide est ensuite conservé dans cache.json.",
+  "_note": "Valeurs de secours (copie des données Eurostat et Banque mondiale récupérées le 2026-12-20). Le build les remplace par les données en direct dès qu'il peut joindre l'API ; le dernier jeu valide est ensuite conservé dans cache.json.",
   "recupere": "2026-12-20",
   "indicateurs": {
     "emploi": {
@@ -84,6 +84,19 @@
       },
       "flags": {},
       "maj": "2026-10-21"
+    },
+    "defense": {
+      "series": {
+        "2019": 0.887,
+        "2020": 1.0059,
+        "2021": 1.0426,
+        "2022": 1.1671,
+        "2023": 1.1723,
+        "2024": 1.276,
+        "2025": 2.0089
+      },
+      "flags": {},
+      "maj": "2026-12-16"
     }
   }
 }

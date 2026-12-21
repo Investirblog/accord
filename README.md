@@ -1,8 +1,8 @@
 # GovMonitor — L'accord Arizona à l'épreuve des chiffres (prototype)
 
-Une page unique qui met en regard les **objectifs chiffrés de l'accord de coalition fédéral** (De Wever, 31 janvier 2025) et des **statistiques officielles** (Eurostat), avec sources, périmètres et limites. Elle ne juge pas : un écart n'est pas un verdict.
+Une page unique qui met en regard les **objectifs chiffrés de l'accord de coalition fédéral** (De Wever, 31 janvier 2025) et des **statistiques officielles** (Eurostat, et Banque mondiale pour la défense), avec sources, périmètres et limites. Elle ne juge pas : un écart n'est pas un verdict.
 
-- Cinq objectifs comparables à une série publique, regroupés par thème (une seule couleur pour les données, le bleu ; le dégradé bleu-violet-rose du site est purement décoratif : la couleur ne signifie ni « bon » ni « mauvais ») : taux d'emploi (80 % en 2029), solde public (sous −3 % en 2030), recettes publiques (pas de hausse de la pression fiscale), investissements publics (norme de 3 % du PIB) et morts sur les routes (réduction de moitié d'ici 2030).
+- Six objectifs comparables à une série publique, regroupés par thème (une seule couleur pour les données, le bleu ; le dégradé bleu-violet-rose du site est purement décoratif : la couleur ne signifie ni « bon » ni « mauvais ») : taux d'emploi (80 % en 2029), solde public (sous −3 % en 2030), recettes publiques (pas de hausse de la pression fiscale), investissements publics (norme de 3 % du PIB) morts sur les routes (réduction de moitié d'ici 2030) et dépenses de défense (2 % du PIB d'ici 2029).
 - La dette publique figure pour le contexte (pas d'objectif chiffré).
 - Un échéancier en frise chronologique (par année, avec un repère « Aujourd'hui ») liste les engagements datés ou sans date. Statuts : **Constaté** (vérifié sur des sources citées), **Adopté** (voté, pas encore appliqué), **En cours**, **À venir**, **À confirmer** (échéance passée, pas encore vérifiée) et **Suivi par un graphique**. Aucune mesure n'est déclarée réalisée sans source. Les statuts se filtrent d'un toucher.
 - Un bandeau « Contexte politique » (dans `site.json`, clé `bandeau`) donne la situation à une date précise : à mettre à jour à la main quand elle change, ou à supprimer.
@@ -11,7 +11,7 @@ Une page unique qui met en regard les **objectifs chiffrés de l'accord de coali
 ## Fichiers
 
 ```
-objectifs.json   objectifs, citations de l'accord (avec page), jeux Eurostat, limites
+objectifs.json   objectifs, citations de l'accord (avec page), jeux de données (Eurostat ou Banque mondiale), limites
 mesures.json     échéancier et statuts (à tenir à jour à la main)
 site.json        nom du site, titre, sous-titre, adresse du site (url), liens, éditeur, Ko-fi, GoatCounter (facultatif)
 seed.json        valeurs initiales (relevées à la main le 20/12/2026)
@@ -30,7 +30,7 @@ Créés automatiquement par le workflow, à ne pas téléverser : le dossier `si
 
 **Image d'aperçu** (Facebook, X, LinkedIn, Substack…) : `assets/apercu.png` est copiée dans `site/` à chaque build et déclarée par les balises `og:image` (l'adresse absolue vient de `url` dans `site.json`). Pour la refaire après un changement de titre : `python assets/apercu.py` (Playwright et Chrome requis), puis commit. Les réseaux gardent l'ancienne image en mémoire ; leurs outils de débogage permettent de la rafraîchir.
 
-Ordre de repli pour chaque série : **API Eurostat → cache.json → seed.json**. L'origine est indiquée sous chaque graphique : un graphique n'affiche jamais des chiffres dont on ne connaît pas la provenance.
+Ordre de repli pour chaque série : **API (Eurostat ou Banque mondiale) → cache.json → seed.json**. L'origine est indiquée sous chaque graphique : un graphique n'affiche jamais des chiffres dont on ne connaît pas la provenance.
 
 ## Mettre en ligne
 
@@ -56,7 +56,7 @@ Python 3.10+ suffit, sans dépendance externe. Ouvrir ensuite `site/index.html`.
 
 - **L'échéancier** (`mesures.json`) : une mesure passe de « à vérifier » à « constaté » (ou « adopté », « en cours ») seulement avec au moins une source (le test `test_verified_measures_have_sources` l'impose).
 - **Les citations de l'accord** : chaque objectif cite le texte et la page du PDF utilisé. Si un objectif est reformulé ou précisé (par exemple la définition de « l'entité I »), mettre à jour `objectifs.json` et les `limites`.
-- **Ajouter un indicateur** : ajouter un bloc dans `objectifs.json` (jeu Eurostat, paramètres isolant une seule série, thème, objectif de type `seuil_min`, `seuil_max` ou `plafond_depart`, et `format` si ce n'est pas un pourcentage) et une ligne dans `seed.json`. Le calcul d'écart, la tuile et le graphique sont génériques.
+- **Ajouter un indicateur** : ajouter un bloc dans `objectifs.json` (jeu Eurostat avec des paramètres isolant une seule série ; ou, pour la Banque mondiale, `"source": {"fournisseur": "worldbank", "indicateur": "…", "pays": "BE", "libelle": "…"}` ; thème, objectif de type `seuil_min`, `seuil_max` ou `plafond_depart`, et `format` si ce n'est pas un pourcentage) et une ligne dans `seed.json`. Le calcul d'écart, la tuile et le graphique sont génériques.
 
 ## Limites connues
 
@@ -65,4 +65,5 @@ Python 3.10+ suffit, sans dépendance externe. Ouvrir ensuite `site/index.html`.
 - L'agrégat de « pression fiscale » n'est pas précisé : les recettes totales servent de repère.
 - Pour les morts sur les routes, l'accord ne précise pas l'année de référence : 2019 (référence européenne) est retenue, soit une cible de 323 décès ; c'est un choix de lecture, signalé sur la carte.
 - Les engagements sans statistique officielle gratuite exploitable (rail belge, notamment) figurent dans l'échéancier sans courbe.
+- Les dépenses de défense suivent la définition de l'institut SIPRI (via la Banque mondiale), proche de celle de l'OTAN mais pas identique.
 - Une série peut être révisée par Eurostat ; la mention « provisoire » des tableaux vient des drapeaux Eurostat.

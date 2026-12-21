@@ -4,7 +4,7 @@
     {
       "id": "plus-values",
       "echeance": "2026-01-01",
-      "echeance_texte": "1er janvier 2026",
+      "echeance_texte": "1er janvier 2026 (date de la loi ; l'accord n'en fixe pas)",
       "titre": "Contribution de solidarité de 10 % sur les plus-values financières",
       "page": "p. 13-14",
       "statut": "constate",
@@ -119,7 +119,7 @@
       "echeance": "2027-01-01",
       "echeance_texte": "1er janvier 2027",
       "titre": "Retraite anticipée : 42 ans de carrière, à partir de 60 ans",
-      "page": "p. 53",
+      "page": "p. 52",
       "statut": "adopte",
       "resume": "Prévue dans la réforme des pensions, adoptée par la Chambre dans la nuit du 28 au 29 mai 2026 (majorité contre opposition). Selon le Service fédéral des Pensions, la réforme ne pourrait avoir d'effet pour les personnes qui peuvent déjà partir qu'à partir du 1er janvier 2027.",
       "sources": [
@@ -139,8 +139,8 @@
     },
     {
       "id": "taxe-digitale",
-      "echeance": "2027-12-31",
-      "echeance_texte": "2027 au plus tard",
+      "echeance": "2027-01-01",
+      "echeance_texte": "au plus tard à partir de 2027, à défaut d'accord international",
       "titre": "Taxe digitale",
       "page": "p. 43",
       "statut": "a_verifier",
@@ -331,6 +331,57 @@
       "page": "p. 89",
       "statut": "a_verifier",
       "resume": "Le texte ne précise ni échéance, ni s'il s'agit de maintenir la capacité existante ou d'en construire. Pas suivi sur ce site.",
+      "sources": []
+    },
+    {
+      "id": "objectif-defense",
+      "echeance": "2029-12-31",
+      "echeance_texte": "2029 au plus tard",
+      "titre": "Dépenses de défense : 2 % du PIB",
+      "page": "p. 188",
+      "statut": "voir_carte",
+      "ancre": "defense",
+      "resume": "Suivi par l'indicateur ci-dessus (définition SIPRI, via la Banque mondiale).",
+      "sources": []
+    },
+    {
+      "id": "defense-2-5",
+      "echeance": "2034-12-31",
+      "echeance_texte": "2034 au plus tard",
+      "titre": "Dépenses de défense : 2,5 % du PIB",
+      "page": "p. 188",
+      "statut": "a_verifier",
+      "resume": "Deuxième marche de la trajectoire de défense. Le graphique « Dépenses de défense » ne trace que la cible de 2 %.",
+      "sources": []
+    },
+    {
+      "id": "defense-effectifs",
+      "echeance": "2030-12-31",
+      "echeance_texte": "d'ici 2030",
+      "titre": "Défense : 29 100 collaborateurs",
+      "page": "p. 184",
+      "statut": "a_verifier",
+      "resume": "Pas suivi sur ce site à ce stade. L'accord reprend ici l'objectif du plan STAR.",
+      "sources": []
+    },
+    {
+      "id": "encadrement-10pct",
+      "echeance": "2029-12-31",
+      "echeance_texte": "d'ici la fin de la législature",
+      "titre": "Fonction publique : 10 % d'équivalents temps plein en moins dans l'encadrement",
+      "page": "p. 73",
+      "statut": "a_verifier",
+      "resume": "Pas suivi sur ce site à ce stade.",
+      "sources": []
+    },
+    {
+      "id": "services-numeriques",
+      "echeance": "2030-12-31",
+      "echeance_texte": "d'ici 2030",
+      "titre": "Services publics : toutes les démarches possibles aussi par voie numérique",
+      "page": "p. 66",
+      "statut": "a_verifier",
+      "resume": "Pas suivi sur ce site à ce stade. Une solution non numérique reste garantie.",
       "sources": []
     }
   ]
