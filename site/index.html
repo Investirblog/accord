@@ -35,6 +35,12 @@
   --deco2: #dd4f93;
   --grad: linear-gradient(90deg, var(--accent), var(--deco) 60%, var(--deco2));
   --series: var(--accent);
+  /* statuts : couleurs réservées (vert = atteint / dans les temps, rouge = en retard), toujours
+     accompagnées d'une icône et d'un mot. Les variantes « -ink » servent au texte (contraste ≥ 4,5:1). */
+  --ok: #0aac23;
+  --ok-ink: #006c10;
+  --ko: #dc3c3d;
+  --ko-ink: #b42318;
   --radius: 12px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
@@ -49,6 +55,8 @@
     --accent: #338ced;
     --deco: #9887ef;
     --deco2: #e86aa6;
+    --ok-ink: #53c556;
+    --ko-ink: #ff7b7c;
   }
 }
 * { box-sizing: border-box; }
@@ -357,6 +365,65 @@ ul.sources-list li { margin: 2px 0; }
   border-radius: var(--radius) var(--radius) 0 0;
   background: var(--grad);
 }
+
+/* Statuts des objectifs : pastille = icône + mot (+ explication sur les grandes cartes) */
+.statut { --st: var(--ink2); --st-ink: var(--ink2); }
+.statut.st-ok { --st: var(--ok); --st-ink: var(--ok-ink); }
+.statut.st-ko { --st: var(--ko); --st-ink: var(--ko-ink); }
+.statut {
+  display: flex; align-items: flex-start; gap: 9px;
+  margin: 0 0 12px; padding: 9px 12px;
+  background: var(--surface);
+  border: 1px solid var(--grid);
+  border-left: 4px solid var(--st);
+  border-radius: 10px;
+}
+@supports (background: color-mix(in srgb, red 10%, white)) {
+  .statut { background: color-mix(in srgb, var(--st) 9%, var(--surface)); border-color: color-mix(in srgb, var(--st) 30%, var(--grid)); border-left-color: var(--st); }
+}
+.statut p { margin: 0; font-size: 14px; line-height: 1.4; }
+.statut strong { color: var(--st-ink); font-weight: 700; }
+.statut:not(.mini) p strong { display: block; }
+.statut .why { color: var(--ink2); }
+.statut .ico { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.ico .f { fill: var(--st); }
+.ico .fs { stroke: var(--st); stroke-width: 1.6; stroke-linejoin: round; }
+.ico .s { fill: none; stroke: var(--st); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ico .dash { stroke-dasharray: 2.6 2.1; stroke-width: 1.6; }
+.ico .w { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ico .wf { fill: #fff; stroke: none; }
+.statut.mini {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 2px 0 6px; padding: 3px 10px 3px 8px;
+  border: 1px solid var(--st); border-left-width: 1px; border-radius: 999px;
+  font-size: 13px; line-height: 1.3; align-self: flex-start;
+}
+@supports (background: color-mix(in srgb, red 10%, white)) {
+  .statut.mini { border-color: color-mix(in srgb, var(--st) 45%, var(--grid)); border-left-color: color-mix(in srgb, var(--st) 45%, var(--grid)); }
+}
+.statut.mini .ico { width: 15px; height: 15px; margin: 0; }
+.statut.mini strong { font-size: 13px; }
+.tone-ok { color: var(--ok-ink); }
+.tone-ko { color: var(--ko-ink); }
+
+.statut-resume { margin: 0 0 18px; }
+.statut-resume .lead { margin: 0 0 8px; font-weight: 600; }
+.statut-resume ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.statut-resume .statut.mini { margin: 0; font-size: 14px; }
+.statut-resume .statut.mini strong { font-size: 15px; color: var(--ink); }
+.statut-resume .statut.mini span { color: var(--ink); }
+.statut-resume .note { margin: 0; color: var(--ink2); font-size: 13px; max-width: 70ch; }
+@media (max-width: 520px) {
+  .statut { padding: 8px 10px; }
+  .statut p { font-size: 13px; }
+  .statut.mini { font-size: 12px; padding: 2px 8px 2px 6px; }
+  .statut.mini strong { font-size: 12px; }
+}
+@media (forced-colors: active) {
+  .statut { border: 1px solid CanvasText; }
+  .ico .f { fill: CanvasText; }
+  .ico .s, .ico .fs { stroke: CanvasText; }
+}
 </style>
 </head>
 <body>
@@ -391,7 +458,8 @@ ul.sources-list li { margin: 2px 0; }
 <main class="wrap">
   <section aria-labelledby="h-glance">
     <h2 id="h-glance">En un coup d'œil</h2>
-    <div class="tiles"><a class="tile th-emploi" href="#emploi"><p class="theme-tag"><span class="dot"></span>Emploi</p><h3>Taux d&#x27;emploi</h3><p class="big">72,8 % <span class="when">2025</span></p><p class="goal">Objectif 80 % en 2029 · reste 7,2 pts</p><svg class="spark" viewBox="0 0 132 34" width="132" height="34" aria-hidden="true"><path d="M4.0 25.4 L24.7 30.0 L45.3 24.4 L66.0 12.4 L86.7 10.5 L107.3 8.6 L128.0 4.0" class="spark-line"/><circle cx="128.0" cy="4.0" r="3.2" class="spark-dot"/></svg></a><a class="tile th-finances" href="#deficit"><p class="theme-tag"><span class="dot"></span>Finances publiques</p><h3>Solde public</h3><p class="big">−5,2 % <span class="when">2025</span></p><p class="goal">Objectif −3 % en 2030 · reste 2,2 pts</p><svg class="spark" viewBox="0 0 132 34" width="132" height="34" aria-hidden="true"><path d="M4.0 4.0 L24.7 30.0 L45.3 16.6 L66.0 9.6 L86.7 11.8 L107.3 12.9 L128.0 15.9" class="spark-line"/><circle cx="128.0" cy="15.9" r="3.2" class="spark-dot"/></svg></a><a class="tile th-finances" href="#recettes"><p class="theme-tag"><span class="dot"></span>Finances publiques</p><h3>Recettes publiques</h3><p class="big">49,2 % <span class="when">2025</span></p><p class="goal">Niveau de 2024 : 49,7 % · écart −0,5 pt</p><svg class="spark" viewBox="0 0 132 34" width="132" height="34" aria-hidden="true"><path d="M4.0 4.0 L24.7 11.1 L45.3 8.7 L66.0 22.9 L86.7 30.0 L107.3 4.0 L128.0 15.8" class="spark-line"/><circle cx="128.0" cy="15.8" r="3.2" class="spark-dot"/></svg></a><a class="tile th-finances" href="#investissement"><p class="theme-tag"><span class="dot"></span>Finances publiques</p><h3>Investissements publics</h3><p class="big">3,2 % <span class="when">2025</span></p><p class="goal">Objectif 3 % · atteint</p><svg class="spark" viewBox="0 0 132 34" width="132" height="34" aria-hidden="true"><path d="M4.0 30.0 L24.7 21.3 L45.3 21.3 L66.0 25.7 L86.7 21.3 L107.3 8.3 L128.0 4.0" class="spark-line"/><circle cx="128.0" cy="4.0" r="3.2" class="spark-dot"/></svg></a><a class="tile th-routes" href="#routes"><p class="theme-tag"><span class="dot"></span>Sécurité routière</p><h3>Morts sur les routes</h3><p class="big">470 décès <span class="when">2024</span></p><p class="goal">Objectif 323 décès en 2030 · reste 147 décès</p><svg class="spark" viewBox="0 0 132 34" width="132" height="34" aria-hidden="true"><path d="M4.0 4.0 L28.8 25.7 L53.6 23.2 L78.4 19.7 L103.2 25.4 L128.0 30.0" class="spark-line"/><circle cx="128.0" cy="30.0" r="3.2" class="spark-dot"/></svg></a><a class="tile th-defense" href="#defense"><p class="theme-tag"><span class="dot"></span>Défense</p><h3>Dépenses de défense</h3><p class="big">2,0 % <span class="when">2025</span></p><p class="goal">Objectif 2 % en 2029 · atteint</p><svg class="spark" viewBox="0 0 132 34" width="132" height="34" aria-hidden="true"><path d="M4.0 30.0 L24.7 27.2 L45.3 26.4 L66.0 23.5 L86.7 23.4 L107.3 21.0 L128.0 4.0" class="spark-line"/><circle cx="128.0" cy="4.0" r="3.2" class="spark-dot"/></svg></a><a class="tile th-finances" href="#dette"><p class="theme-tag"><span class="dot"></span>Finances publiques</p><h3>Dette publique</h3><p class="big">108,1 % <span class="when">2025</span></p><p class="goal">Contexte : pas d'objectif chiffré</p><svg class="spark" viewBox="0 0 132 34" width="132" height="34" aria-hidden="true"><path d="M4.0 30.0 L24.7 4.0 L45.3 9.1 L66.0 19.4 L86.7 21.3 L107.3 18.0 L128.0 10.3" class="spark-line"/><circle cx="128.0" cy="10.3" r="3.2" class="spark-dot"/></svg></a></div>
+    <div class="statut-resume"><p class="lead">6 objectifs chiffrés comparés à une statistique officielle :</p><ul><li class="statut mini st-ok s-atteint"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle class="f" cx="8" cy="8" r="7"/><path class="w" d="M4.6 8.3l2.2 2.2 4.6-4.9"/></svg><strong>3</strong><span>atteints ou respectés</span></li><li class="statut mini st-ko s-en_retard"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path class="f fs" d="M8 2l6.2 11.2H1.8z"/><path class="w" d="M8 6.2v3.3"/><circle class="wf" cx="8" cy="11.5" r=".9"/></svg><strong>2</strong><span>en retard ou dépassés</span></li><li class="statut mini st-na s-pas_encore"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle class="s dash" cx="8" cy="8" r="6.2"/><path class="s" d="M8 4.8V8l2.2 1.5"/></svg><strong>1</strong><span>pas encore mesurable</span></li></ul><p class="note">Position du dernier chiffre par rapport à l'objectif, ou à une ligne droite entre 2024 et l'échéance. C'est un repère calculé par ce site, pas un verdict ni une prévision : <a href="#methode">comment c'est calculé</a>.</p></div>
+    <div class="tiles"><a class="tile th-emploi" href="#emploi"><p class="theme-tag"><span class="dot"></span>Emploi</p><h3>Taux d&#x27;emploi</h3><p class="big tone-ko">72,8 % <span class="when">2025</span></p><p class="statut mini st-ko s-en_retard"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path class="f fs" d="M8 2l6.2 11.2H1.8z"/><path class="w" d="M8 6.2v3.3"/><circle class="wf" cx="8" cy="11.5" r=".9"/></svg><strong>En retard</strong></p><p class="goal">Objectif 80 % en 2029 · reste 7,2 pts</p><svg class="spark" viewBox="0 0 132 34" width="132" height="34" aria-hidden="true"><path d="M4.0 25.4 L24.7 30.0 L45.3 24.4 L66.0 12.4 L86.7 10.5 L107.3 8.6 L128.0 4.0" class="spark-line"/><circle cx="128.0" cy="4.0" r="3.2" class="spark-dot"/></svg></a><a class="tile th-finances" href="#deficit"><p class="theme-tag"><span class="dot"></span>Finances publiques</p><h3>Solde public</h3><p class="big tone-ko">−5,2 % <span class="when">2025</span></p><p class="statut mini st-ko s-en_retard"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path class="f fs" d="M8 2l6.2 11.2H1.8z"/><path class="w" d="M8 6.2v3.3"/><circle class="wf" cx="8" cy="11.5" r=".9"/></svg><strong>En retard</strong></p><p class="goal">Objectif −3 % en 2030 · reste 2,2 pts</p><svg class="spark" viewBox="0 0 132 34" width="132" height="34" aria-hidden="true"><path d="M4.0 4.0 L24.7 30.0 L45.3 16.6 L66.0 9.6 L86.7 11.8 L107.3 12.9 L128.0 15.9" class="spark-line"/><circle cx="128.0" cy="15.9" r="3.2" class="spark-dot"/></svg></a><a class="tile th-finances" href="#recettes"><p class="theme-tag"><span class="dot"></span>Finances publiques</p><h3>Recettes publiques</h3><p class="big tone-ok">49,2 % <span class="when">2025</span></p><p class="statut mini st-ok s-atteint"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle class="f" cx="8" cy="8" r="7"/><path class="w" d="M4.6 8.3l2.2 2.2 4.6-4.9"/></svg><strong>Respecté</strong></p><p class="goal">Niveau de 2024 : 49,7 % · écart −0,5 pt</p><svg class="spark" viewBox="0 0 132 34" width="132" height="34" aria-hidden="true"><path d="M4.0 4.0 L24.7 11.1 L45.3 8.7 L66.0 22.9 L86.7 30.0 L107.3 4.0 L128.0 15.8" class="spark-line"/><circle cx="128.0" cy="15.8" r="3.2" class="spark-dot"/></svg></a><a class="tile th-finances" href="#investissement"><p class="theme-tag"><span class="dot"></span>Finances publiques</p><h3>Investissements publics</h3><p class="big tone-ok">3,2 % <span class="when">2025</span></p><p class="statut mini st-ok s-atteint"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle class="f" cx="8" cy="8" r="7"/><path class="w" d="M4.6 8.3l2.2 2.2 4.6-4.9"/></svg><strong>Atteint</strong></p><p class="goal">Objectif 3 % · atteint</p><svg class="spark" viewBox="0 0 132 34" width="132" height="34" aria-hidden="true"><path d="M4.0 30.0 L24.7 21.3 L45.3 21.3 L66.0 25.7 L86.7 21.3 L107.3 8.3 L128.0 4.0" class="spark-line"/><circle cx="128.0" cy="4.0" r="3.2" class="spark-dot"/></svg></a><a class="tile th-routes" href="#routes"><p class="theme-tag"><span class="dot"></span>Sécurité routière</p><h3>Morts sur les routes</h3><p class="big">470 décès <span class="when">2024</span></p><p class="statut mini st-na s-pas_encore"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle class="s dash" cx="8" cy="8" r="6.2"/><path class="s" d="M8 4.8V8l2.2 1.5"/></svg><strong>Pas encore mesurable</strong></p><p class="goal">Objectif 323 décès en 2030 · reste 147 décès</p><svg class="spark" viewBox="0 0 132 34" width="132" height="34" aria-hidden="true"><path d="M4.0 4.0 L28.8 25.7 L53.6 23.2 L78.4 19.7 L103.2 25.4 L128.0 30.0" class="spark-line"/><circle cx="128.0" cy="30.0" r="3.2" class="spark-dot"/></svg></a><a class="tile th-defense" href="#defense"><p class="theme-tag"><span class="dot"></span>Défense</p><h3>Dépenses de défense</h3><p class="big tone-ok">2,0 % <span class="when">2025</span></p><p class="statut mini st-ok s-atteint"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle class="f" cx="8" cy="8" r="7"/><path class="w" d="M4.6 8.3l2.2 2.2 4.6-4.9"/></svg><strong>Atteint</strong></p><p class="goal">Objectif 2 % en 2029 · atteint</p><svg class="spark" viewBox="0 0 132 34" width="132" height="34" aria-hidden="true"><path d="M4.0 30.0 L24.7 27.2 L45.3 26.4 L66.0 23.5 L86.7 23.4 L107.3 21.0 L128.0 4.0" class="spark-line"/><circle cx="128.0" cy="4.0" r="3.2" class="spark-dot"/></svg></a><a class="tile th-finances" href="#dette"><p class="theme-tag"><span class="dot"></span>Finances publiques</p><h3>Dette publique</h3><p class="big">108,1 % <span class="when">2025</span></p><p class="goal">Contexte : pas d'objectif chiffré</p><svg class="spark" viewBox="0 0 132 34" width="132" height="34" aria-hidden="true"><path d="M4.0 30.0 L24.7 4.0 L45.3 9.1 L66.0 19.4 L86.7 21.3 L107.3 18.0 L128.0 10.3" class="spark-line"/><circle cx="128.0" cy="10.3" r="3.2" class="spark-dot"/></svg></a></div>
   </section>
 
   <section aria-labelledby="h-objectifs" id="objectifs">
@@ -401,7 +469,8 @@ ul.sources-list li { margin: 2px 0; }
 <article class="card th-emploi" id="emploi">
   <header><p class="theme-tag"><span class="dot"></span>Emploi</p><h3>Taux d&#x27;emploi</h3><p class="sub">20-64 ans, en % de la population</p></header>
   <p class="objectif"><span class="tag">Objectif de l'accord</span> <strong>80 % d&#x27;ici 2029</strong> <span class="cite">« atteindre 80 % d&#x27;ici à 2029 » (p. 15)</span></p>
-  <dl class="stats"><div><dt>Départ (2024)</dt><dd>72,3 %</dd></div><div><dt>Dernier chiffre (2025)</dt><dd>72,8 %</dd></div><div><dt>Reste à parcourir</dt><dd>7,2 pts</dd></div></dl>
+  <div class="statut st-ko s-en_retard"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path class="f fs" d="M8 2l6.2 11.2H1.8z"/><path class="w" d="M8 6.2v3.3"/><circle class="wf" cx="8" cy="11.5" r=".9"/></svg><p><strong>En retard</strong> <span class="why">72,8 % en 2025, contre 73,8 % sur la ligne droite de 2024 à 2029 : 1,0 pt de retard.</span></p></div>
+  <dl class="stats"><div><dt>Départ (2024)</dt><dd>72,3 %</dd></div><div><dt>Dernier chiffre (2025)</dt><dd><span class="tone-ko">72,8 %</span></dd></div><div><dt>Reste à parcourir</dt><dd>7,2 pts</dd></div></dl>
   <p class="pace">Rythme requis à partir de 2025 : <strong>+1,8 pt/an</strong> (moyenne linéaire jusqu'en 2029) · Rythme observé depuis 2024 : <strong>+0,5 pt/an</strong></p>
   <div class="chart" data-chart="emploi" role="group" aria-label="Graphique en ligne : Taux d&#x27;emploi, de 70,5 % en 2019 à 72,8 % en 2025. Les valeurs figurent dans le tableau « Voir les données »."></div>
   <p class="key"><span><span class="k k-dot"></span>Dernier chiffre</span> <span><span class="k k-ring"></span>Départ (2024)</span> <span><span class="k k-dash"></span>Objectif</span></p>
@@ -412,7 +481,8 @@ ul.sources-list li { margin: 2px 0; }
 <article class="card th-finances" id="deficit">
   <header><p class="theme-tag"><span class="dot"></span>Finances publiques</p><h3>Solde public</h3><p class="sub">Administrations publiques, en % du PIB (un déficit est négatif)</p></header>
   <p class="objectif"><span class="tag">Objectif de l'accord</span> <strong>déficit sous 3 % d&#x27;ici 2030</strong> <span class="cite">« sous le seuil européen de 3 % d&#x27;ici 2030 » (p. 9)</span></p>
-  <dl class="stats"><div><dt>Départ (2024)</dt><dd>−4,4 %</dd></div><div><dt>Dernier chiffre (2025)</dt><dd>−5,2 %</dd></div><div><dt>Reste à parcourir</dt><dd>2,2 pts</dd></div></dl>
+  <div class="statut st-ko s-en_retard"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path class="f fs" d="M8 2l6.2 11.2H1.8z"/><path class="w" d="M8 6.2v3.3"/><circle class="wf" cx="8" cy="11.5" r=".9"/></svg><p><strong>En retard</strong> <span class="why">−5,2 % en 2025, contre −4,2 % sur la ligne droite de 2024 à 2030 : 1,0 pt de retard.</span></p></div>
+  <dl class="stats"><div><dt>Départ (2024)</dt><dd>−4,4 %</dd></div><div><dt>Dernier chiffre (2025)</dt><dd><span class="tone-ko">−5,2 %</span></dd></div><div><dt>Reste à parcourir</dt><dd>2,2 pts</dd></div></dl>
   <p class="pace">Rythme requis à partir de 2025 : <strong>+0,4 pt/an</strong> (moyenne linéaire jusqu'en 2030) · Rythme observé depuis 2024 : <strong>−0,8 pt/an</strong></p>
   <div class="chart" data-chart="deficit" role="group" aria-label="Graphique en ligne : Solde public, de −2,0 % en 2019 à −5,2 % en 2025. Les valeurs figurent dans le tableau « Voir les données »."></div>
   <p class="key"><span><span class="k k-dot"></span>Dernier chiffre</span> <span><span class="k k-ring"></span>Départ (2024)</span> <span><span class="k k-dash"></span>Objectif</span></p>
@@ -423,7 +493,8 @@ ul.sources-list li { margin: 2px 0; }
 <article class="card th-finances" id="recettes">
   <header><p class="theme-tag"><span class="dot"></span>Finances publiques</p><h3>Recettes publiques</h3><p class="sub">Administrations publiques, recettes totales en % du PIB</p></header>
   <p class="objectif"><span class="tag">Objectif de l'accord</span> <strong>pas de hausse de la pression fiscale</strong> <span class="cite">« sans augmenter la pression fiscale, exprimée en recettes en % du PIB » (p. 10)</span></p>
-  <dl class="stats"><div><dt>Départ (2024)</dt><dd>49,7 %</dd></div><div><dt>Dernier chiffre (2025)</dt><dd>49,2 %</dd></div><div><dt>Écart au niveau de départ</dt><dd>−0,5 pt</dd></div></dl>
+  <div class="statut st-ok s-atteint"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle class="f" cx="8" cy="8" r="7"/><path class="w" d="M4.6 8.3l2.2 2.2 4.6-4.9"/></svg><p><strong>Respecté</strong> <span class="why">49,2 % en 2025 : au niveau de 2024 (49,7 %) ou en dessous.</span></p></div>
+  <dl class="stats"><div><dt>Départ (2024)</dt><dd>49,7 %</dd></div><div><dt>Dernier chiffre (2025)</dt><dd><span class="tone-ok">49,2 %</span></dd></div><div><dt>Écart au niveau de départ</dt><dd>−0,5 pt</dd></div></dl>
   
   <div class="chart" data-chart="recettes" role="group" aria-label="Graphique en ligne : Recettes publiques, de 49,7 % en 2019 à 49,2 % en 2025. Les valeurs figurent dans le tableau « Voir les données »."></div>
   <p class="key"><span><span class="k k-dot"></span>Dernier chiffre</span> <span><span class="k k-ring"></span>Départ (2024)</span> <span><span class="k k-dash"></span>Niveau de départ (2024)</span></p>
@@ -434,7 +505,8 @@ ul.sources-list li { margin: 2px 0; }
 <article class="card th-finances" id="investissement">
   <header><p class="theme-tag"><span class="dot"></span>Finances publiques</p><h3>Investissements publics</h3><p class="sub">Formation brute de capital fixe des administrations publiques, en % du PIB</p></header>
   <p class="objectif"><span class="tag">Objectif de l'accord</span> <strong>norme annuelle de 3 % du PIB</strong> <span class="cite">« norme d&#x27;investissements publics annuels de 3% du PIB » (p. 66)</span></p>
-  <dl class="stats"><div><dt>Départ (2024)</dt><dd>3,1 %</dd></div><div><dt>Dernier chiffre (2025)</dt><dd>3,2 %</dd></div><div><dt>Objectif · marge 0,2 pt</dt><dd>atteint</dd></div></dl>
+  <div class="statut st-ok s-atteint"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle class="f" cx="8" cy="8" r="7"/><path class="w" d="M4.6 8.3l2.2 2.2 4.6-4.9"/></svg><p><strong>Atteint</strong> <span class="why">3,2 % en 2025 : l&#x27;objectif de 3 % est déjà atteint.</span></p></div>
+  <dl class="stats"><div><dt>Départ (2024)</dt><dd>3,1 %</dd></div><div><dt>Dernier chiffre (2025)</dt><dd><span class="tone-ok">3,2 %</span></dd></div><div><dt>Objectif · marge 0,2 pt</dt><dd>atteint</dd></div></dl>
   
   <div class="chart" data-chart="investissement" role="group" aria-label="Graphique en ligne : Investissements publics, de 2,6 % en 2019 à 3,2 % en 2025. Les valeurs figurent dans le tableau « Voir les données »."></div>
   <p class="key"><span><span class="k k-dot"></span>Dernier chiffre</span> <span><span class="k k-ring"></span>Départ (2024)</span> <span><span class="k k-dash"></span>Objectif</span></p>
@@ -445,6 +517,7 @@ ul.sources-list li { margin: 2px 0; }
 <article class="card th-routes" id="routes">
   <header><p class="theme-tag"><span class="dot"></span>Sécurité routière</p><h3>Morts sur les routes</h3><p class="sub">Personnes tuées dans un accident de la route, par an</p></header>
   <p class="objectif"><span class="tag">Objectif de l'accord</span> <strong>réduire de moitié le nombre de morts d&#x27;ici 2030</strong> <span class="cite">« réduire de moitié le nombre de morts sur les routes d&#x27;ici à 2030 » (p. 103)</span></p>
+  <div class="statut st-na s-pas_encore"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle class="s dash" cx="8" cy="8" r="6.2"/><path class="s" d="M8 4.8V8l2.2 1.5"/></svg><p><strong>Pas encore mesurable</strong> <span class="why">Aucun chiffre postérieur à 2024 n&#x27;est encore publié : rien à comparer.</span></p></div>
   <dl class="stats"><div><dt>Référence (2019)</dt><dd>646 décès</dd></div><div><dt>Dernier chiffre (2024)</dt><dd>470 décès</dd></div><div><dt>Reste à parcourir</dt><dd>147 décès</dd></div></dl>
   <p class="pace">Rythme requis à partir de 2024 : <strong>−24,5 décès/an</strong> (moyenne linéaire jusqu'en 2030)</p>
   <div class="chart" data-chart="routes" role="group" aria-label="Graphique en ligne : Morts sur les routes, de 646 décès en 2019 à 470 décès en 2024. Les valeurs figurent dans le tableau « Voir les données »."></div>
@@ -456,7 +529,8 @@ ul.sources-list li { margin: 2px 0; }
 <article class="card th-defense" id="defense">
   <header><p class="theme-tag"><span class="dot"></span>Défense</p><h3>Dépenses de défense</h3><p class="sub">Dépenses militaires, en % du PIB</p></header>
   <p class="objectif"><span class="tag">Objectif de l'accord</span> <strong>2 % du PIB d&#x27;ici 2029 au plus tard</strong> <span class="cite">« 2 % du PIB pour les dépenses de défense d&#x27;ici 2029 » (p. 188)</span></p>
-  <dl class="stats"><div><dt>Départ (2024)</dt><dd>1,3 %</dd></div><div><dt>Dernier chiffre (2025)</dt><dd>2,0 %</dd></div><div><dt>Objectif · marge 0,0 pt</dt><dd>atteint</dd></div></dl>
+  <div class="statut st-ok s-atteint"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle class="f" cx="8" cy="8" r="7"/><path class="w" d="M4.6 8.3l2.2 2.2 4.6-4.9"/></svg><p><strong>Atteint</strong> <span class="why">2,0 % en 2025 : l&#x27;objectif de 2 % d&#x27;ici 2029 est déjà atteint.</span></p></div>
+  <dl class="stats"><div><dt>Départ (2024)</dt><dd>1,3 %</dd></div><div><dt>Dernier chiffre (2025)</dt><dd><span class="tone-ok">2,0 %</span></dd></div><div><dt>Objectif · marge 0,0 pt</dt><dd>atteint</dd></div></dl>
   <p class="pace">Rythme observé depuis 2024 : <strong>+0,7 pt/an</strong></p>
   <div class="chart" data-chart="defense" role="group" aria-label="Graphique en ligne : Dépenses de défense, de 0,9 % en 2019 à 2,0 % en 2025. Les valeurs figurent dans le tableau « Voir les données »."></div>
   <p class="key"><span><span class="k k-dot"></span>Dernier chiffre</span> <span><span class="k k-ring"></span>Départ (2024)</span> <span><span class="k k-dash"></span>Objectif</span></p>
@@ -467,6 +541,7 @@ ul.sources-list li { margin: 2px 0; }
 <article class="card th-finances" id="dette">
   <header><p class="theme-tag"><span class="dot"></span>Finances publiques</p><h3>Dette publique</h3><p class="sub">Dette brute consolidée des administrations publiques, en % du PIB</p></header>
   <p class="objectif"><span class="tag">Contexte</span> L&#x27;accord ne fixe pas d&#x27;objectif chiffré pour la dette. Il cite des projections de la Banque nationale à politique inchangée (105,7 % en 2024, 130 % en 2038, p. 8), qui ne sont pas des objectifs.</p>
+  
   <dl class="stats"><div><dt>Départ (2024)</dt><dd>104,0 %</dd></div><div><dt>Dernier chiffre (2025)</dt><dd>108,1 %</dd></div><div><dt>Variation depuis 2024</dt><dd>+4,1 pts</dd></div></dl>
   
   <div class="chart" data-chart="dette" role="group" aria-label="Graphique en ligne : Dette publique, de 97,7 % en 2019 à 108,1 % en 2025. Les valeurs figurent dans le tableau « Voir les données »."></div>
@@ -489,6 +564,7 @@ ul.sources-list li { margin: 2px 0; }
     
 <ul class="methode">
   <li><strong>Point de départ.</strong> 2024 est la dernière année complète avant la législature, qui a débuté début 2025.</li>
+  <li><strong>Pastilles « atteint », « dans les temps », « en retard ».</strong> Elles sont recalculées par ce site à chaque mise à jour, avec une règle mécanique. « Atteint » : le dernier chiffre est au niveau de l'objectif ou au-delà. Sinon, on trace une ligne droite entre la valeur de 2024 et l'objectif à son échéance : « dans les temps » si le dernier chiffre est du bon côté de cette ligne, « en retard » s'il ne l'est pas (ou si l'échéance est passée). « Pas encore mesurable » : aucun chiffre postérieur à 2024 n'est publié. Pour les recettes, l'accord fixe un plafond (le niveau de 2024) : « respecté » ou « dépassé ». Cette ligne droite n'est ni une trajectoire officielle ni une prévision : l'effet d'une réforme est rarement linéaire, et un seul chiffre annuel peut être révisé. La couleur n'est jamais seule : chaque pastille porte une icône et un mot.</li>
   <li><strong>Rythmes requis.</strong> Ce sont des moyennes linéaires calculées par ce site, pas une trajectoire officielle ni une prévision.</li>
   <li><strong>Un écart n'est pas un verdict.</strong> Ces indicateurs dépendent de la conjoncture, des entités fédérées et de décisions antérieures. Le site ne désigne pas de responsable et ne prédit pas si un objectif sera atteint.</li>
   <li><strong>Périmètres.</strong> Quand l'indicateur ne recouvre pas exactement l'objectif (solde public, recettes, investissements, défense), la carte le dit.</li>

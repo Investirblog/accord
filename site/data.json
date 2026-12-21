@@ -22,7 +22,14 @@
         "cible": 80,
         "ecart": 7.2,
         "annees_restantes": 4,
-        "rythme_requis": 1.8
+        "rythme_requis": 1.8,
+        "statut": {
+          "cle": "en_retard",
+          "libelle": "En retard",
+          "famille": "ko",
+          "detail": "72,8 % en 2025, contre 73,8 % sur la ligne droite de 2024 à 2029 : 1,0 pt de retard.",
+          "ecart_ligne": -1.0
+        }
       }
     },
     "deficit": {
@@ -46,7 +53,14 @@
         "cible": -3,
         "ecart": 2.2,
         "annees_restantes": 5,
-        "rythme_requis": 0.44
+        "rythme_requis": 0.44,
+        "statut": {
+          "cle": "en_retard",
+          "libelle": "En retard",
+          "famille": "ko",
+          "detail": "−5,2 % en 2025, contre −4,2 % sur la ligne droite de 2024 à 2030 : 1,0 pt de retard.",
+          "ecart_ligne": -1.0
+        }
       }
     },
     "recettes": {
@@ -68,7 +82,13 @@
         "variation_depuis_depart": -0.5,
         "rythme_observe": -0.5,
         "cible": 49.7,
-        "ecart": -0.5
+        "ecart": -0.5,
+        "statut": {
+          "cle": "atteint",
+          "libelle": "Respecté",
+          "famille": "ok",
+          "detail": "49,2 % en 2025 : au niveau de 2024 (49,7 %) ou en dessous."
+        }
       }
     },
     "investissement": {
@@ -91,7 +111,13 @@
         "rythme_observe": 0.1,
         "cible": 3,
         "ecart": -0.2,
-        "annees_restantes": null
+        "annees_restantes": null,
+        "statut": {
+          "cle": "atteint",
+          "libelle": "Atteint",
+          "famille": "ok",
+          "detail": "3,2 % en 2025 : l'objectif de 3 % est déjà atteint."
+        }
       }
     },
     "routes": {
@@ -113,7 +139,13 @@
         "cible": 323,
         "ecart": 147.0,
         "annees_restantes": 6,
-        "rythme_requis": -24.5
+        "rythme_requis": -24.5,
+        "statut": {
+          "cle": "pas_encore",
+          "libelle": "Pas encore mesurable",
+          "famille": "na",
+          "detail": "Aucun chiffre postérieur à 2024 n'est encore publié : rien à comparer."
+        }
       }
     },
     "defense": {
@@ -136,7 +168,13 @@
         "rythme_observe": 0.73,
         "cible": 2,
         "ecart": -0.01,
-        "annees_restantes": 4
+        "annees_restantes": 4,
+        "statut": {
+          "cle": "atteint",
+          "libelle": "Atteint",
+          "famille": "ok",
+          "detail": "2,0 % en 2025 : l'objectif de 2 % d'ici 2029 est déjà atteint."
+        }
       }
     },
     "dette": {
