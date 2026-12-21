@@ -37,6 +37,7 @@ BROWSER = "https://ec.europa.eu/eurostat/databrowser/view/{jeu}/default/table?la
 WB_API = "https://api.worldbank.org/v2/country/{pays}/indicator/{indicateur}?format=json&per_page=200&date={debut}:{fin}"
 WB_SITE = "https://data.worldbank.org/indicator/{indicateur}?locations={pays}"
 FOURNISSEURS = {"eurostat": "Eurostat", "worldbank": "la Banque mondiale"}
+MAX_PANNES = 2   # échecs consécutifs d'un fournisseur avant de renoncer à ses autres séries de comparaison
 UA = "govmonitor/1.1 (script de build)"
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
         "août", "septembre", "octobre", "novembre", "décembre"]
@@ -216,6 +217,7 @@ def resolve_comparaisons(objectifs: dict, depuis: int, data: dict, cache: dict, 
     ni cache, un pays est simplement absent, et une panne n'empêche jamais la mise à jour des cartes."""
     out: dict = {}
     new_cache: dict = {}
+    pannes: dict[str, int] = {}   # échecs consécutifs par fournisseur : on cesse d'insister quand il ne répond plus
     for ind in objectifs["indicateurs"]:
         cfg = ind.get("comparaison")
         if cfg is None:
@@ -232,10 +234,16 @@ def resolve_comparaisons(objectifs: dict, depuis: int, data: dict, cache: dict, 
                 continue
             cached = ((cache or {}).get("comparaisons") or {}).get(key, {}).get(code)
             entry = None
-            if not offline:
+            fournisseur = source_fournisseur(source)
+            if not offline and pannes.get(fournisseur, 0) >= MAX_PANNES:
+                print(f"[avertissement] comparaison {key}/{code} : {FOURNISSEURS[fournisseur]} ne répond pas, "
+                      "on n'insiste pas pendant ce build", file=sys.stderr)
+            elif not offline:
                 try:
                     entry = _entree_api(fetch(source_pays(source, pays), depuis), today)
+                    pannes[fournisseur] = 0
                 except Exception as exc:  # noqa: BLE001 - une panne sur un pays ne doit rien bloquer
+                    pannes[fournisseur] = pannes.get(fournisseur, 0) + 1
                     print(f"[avertissement] comparaison {key}/{code} : {exc}", file=sys.stderr)
             if entry is None and cached:
                 entry = dict(cached, origine="cache")
@@ -1085,7 +1093,8 @@ def main(argv=None) -> int:
     data, new_cache, fallbacks = resolve_data(
         objectifs["indicateurs"], objectifs["depuis"], seed, cache, today, offline=args.offline)
     comparaisons, cache_comparaisons = resolve_comparaisons(
-        objectifs, objectifs["depuis"], data, cache, today, offline=args.offline)
+        objectifs, objectifs["depuis"], data, cache, today, offline=args.offline,
+        fetch=lambda source, depuis: fetch_live(source, depuis, timeout=15, retries=2))
     new_cache["comparaisons"] = cache_comparaisons
     page, derived = render_page(objectifs, mesures, site, data, today, comparaisons)
 

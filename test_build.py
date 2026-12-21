@@ -334,7 +334,7 @@ class Comparaison(unittest.TestCase):
 
     def test_panne_sur_un_pays_cache_puis_absent(self):
         def fetch(source, depuis):
-            if source["params"]["geo"] in ("FR", "NL"):
+            if source["params"]["geo"] in ("FR", "EU27_2020"):
                 raise RuntimeError("panne")
             return live({2024: 1.0, 2025: 2.0, 2023: 0.5})
 
@@ -345,10 +345,36 @@ class Comparaison(unittest.TestCase):
         e = comp["emploi"]
         self.assertEqual(e["FR"]["origine"], "cache")
         self.assertEqual(e["FR"]["series"]["2025"], 71.0)
-        self.assertNotIn("NL", e)                                  # ni API ni cache : pas de valeur inventée
-        self.assertEqual(e["EU27_2020"]["origine"], "api")
+        self.assertNotIn("EU27_2020", e)                           # ni API ni cache : pas de valeur inventée
+        self.assertEqual(e["NL"]["origine"], "api")
         self.assertIn("FR", new_cache["emploi"])                   # le cache reste conservé
-        self.assertNotIn("NL", new_cache["emploi"])
+        self.assertNotIn("EU27_2020", new_cache["emploi"])
+
+    def test_un_fournisseur_en_panne_n_est_pas_interroge_indefiniment(self):
+        appels = []
+
+        def fetch(source, depuis):
+            appels.append(source["pays"])
+            raise RuntimeError("délai dépassé")
+
+        obj = objectifs_comparaison()
+        obj["indicateurs"][0]["source"] = SRC_WB
+        comp, cache = build.resolve_comparaisons(obj, 2019, self.DATA, {}, self.TODAY, fetch=fetch)
+        self.assertEqual(len(appels), build.MAX_PANNES)           # FR, NL ; DE/UE ne sont pas tentés
+        self.assertEqual(set(comp["emploi"]), {"BE"})
+        self.assertEqual(cache, {})
+
+    def test_un_succes_remet_le_compteur_de_pannes_a_zero(self):
+        etat = {"n": 0}
+
+        def fetch(source, depuis):
+            etat["n"] += 1
+            if etat["n"] == 1:
+                raise RuntimeError("une panne isolée")
+            return live({2023: 1.0, 2024: 2.0, 2025: 3.0})
+
+        comp, _ = build.resolve_comparaisons(objectifs_comparaison(), 2019, self.DATA, {}, self.TODAY, fetch=fetch)
+        self.assertEqual(set(comp["emploi"]), {"BE", "NL", "EU27_2020"})   # FR a échoué, les autres passent
 
     def test_hors_ligne_n_appelle_rien_et_lit_le_cache(self):
         def fetch(source, depuis):
