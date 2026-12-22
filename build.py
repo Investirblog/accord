@@ -21,6 +21,7 @@ import copy
 import datetime as dt
 import html
 import json
+import re
 import shutil
 import sys
 import time
@@ -29,21 +30,35 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import i18n
+from i18n import tr, trn
+
 ROOT = Path(__file__).resolve().parent
 API = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/"
 APERCU = ROOT / "assets" / "apercu.png"   # image d'aperçu pour les réseaux sociaux (1200 × 630)
+LANGUE_NOMS = {"fr": "Français", "nl": "Nederlands"}   # chacune dans sa propre langue
+
+
+def apercu_path(langue: str) -> Path:
+    """Image d'aperçu de la langue : apercu.png (français), apercu-nl.png (néerlandais)."""
+    return APERCU if langue == "fr" else APERCU.with_name(f"{APERCU.stem}-{langue}{APERCU.suffix}")
+
+
+def chemin_langue(langue: str) -> str:
+    """Chemin de la page d'une langue sur le site : « / » pour le français, « /nl/ » pour le néerlandais."""
+    return "/" if langue == "fr" else f"/{langue}/"
 APERCU_LARGEUR, APERCU_HAUTEUR = 1200, 630
-BROWSER = "https://ec.europa.eu/eurostat/databrowser/view/{jeu}/default/table?lang=fr"
+BROWSER = "https://ec.europa.eu/eurostat/databrowser/view/{jeu}/default/table?lang={langue}"
 WB_API = "https://api.worldbank.org/v2/country/{pays}/indicator/{indicateur}?format=json&per_page=200&date={debut}:{fin}"
 WB_SITE = "https://data.worldbank.org/indicator/{indicateur}?locations={pays}"
-FOURNISSEURS = {"eurostat": "Eurostat", "worldbank": "la Banque mondiale"}
+FOURNISSEURS = ("eurostat", "worldbank")   # noms affichés : clés « fournisseur.* » de i18n.py
 MAX_PANNES = 2   # échecs consécutifs d'un fournisseur avant de renoncer à ses autres séries de comparaison
 UA = "govmonitor/1.1 (script de build)"
-MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
-        "août", "septembre", "octobre", "novembre", "décembre"]
 MOINS = "\u2212"
 NBSP = "\u00a0"
-FLAGS = {"p": "provisoire", "b": "rupture de série", "e": "estimation"}
+FLAGS = ("p", "b", "e")   # drapeaux Eurostat affichés ; libellés : clés « flag.* » de i18n.py
+LANGUES = i18n.LANGS      # français (page d'accueil) puis néerlandais (/nl/)
+EUROSTAT_LANG = {"fr": "fr", "nl": "en"}   # le navigateur de données Eurostat n'existe pas en néerlandais
 
 
 # --------------------------------------------------------------------------
@@ -147,11 +162,15 @@ def source_fournisseur(source: dict) -> str:
     return source.get("fournisseur", "eurostat")
 
 
+def nom_fournisseur(fournisseur: str) -> str:
+    return tr(f"fournisseur.{fournisseur}")
+
+
 def source_ref(source: dict) -> tuple[str, str]:
     """(texte, adresse) du lien vers le jeu de données d'origine."""
     if source_fournisseur(source) == "worldbank":
         return source["indicateur"], WB_SITE.format(indicateur=source["indicateur"], pays=source["pays"])
-    return source["jeu"], BROWSER.format(jeu=source["jeu"])
+    return source["jeu"], BROWSER.format(jeu=source["jeu"], langue=EUROSTAT_LANG[i18n.lang()])
 
 
 def resolve_data(indicateurs: list[dict], depuis: int, seed: dict, cache: dict,
@@ -236,7 +255,7 @@ def resolve_comparaisons(objectifs: dict, depuis: int, data: dict, cache: dict, 
             entry = None
             fournisseur = source_fournisseur(source)
             if not offline and pannes.get(fournisseur, 0) >= MAX_PANNES:
-                print(f"[avertissement] comparaison {key}/{code} : {FOURNISSEURS[fournisseur]} ne répond pas, "
+                print(f"[avertissement] comparaison {key}/{code} : {nom_fournisseur(fournisseur)} ne répond pas, "
                       "on n'insiste pas pendant ce build", file=sys.stderr)
             elif not offline:
                 try:
@@ -257,6 +276,47 @@ def resolve_comparaisons(objectifs: dict, depuis: int, data: dict, cache: dict, 
             new_cache.setdefault(key, {})[code] = {k: entry[k] for k in ("series", "flags", "maj", "recupere")}
         out[key] = entries
     return out, new_cache
+
+
+# --------------------------------------------------------------------------
+# Traduction du contenu éditorial
+# --------------------------------------------------------------------------
+
+def fusion(base: dict, extra: dict) -> dict:
+    """Copie de base où les valeurs de extra prennent la place de celles de base.
+    Les dictionnaires se fusionnent récursivement ; les listes et les valeurs simples sont remplacées."""
+    out = copy.deepcopy(base)
+    for cle, valeur in extra.items():
+        if isinstance(valeur, dict) and isinstance(out.get(cle), dict):
+            out[cle] = fusion(out[cle], valeur)
+        else:
+            out[cle] = copy.deepcopy(valeur)
+    return out
+
+
+def localiser(objectifs: dict, mesures: dict, site: dict, langue: str, trads: dict | None):
+    """Applique la traduction de la langue au contenu (objectifs, mesures, site).
+
+    Le français est la source : il est rendu tel quel. Ce qui n'est pas traduit reste en français,
+    et test_build.py vérifie que la traduction est complète. Ne sont jamais traduits : les chiffres,
+    les identifiants, les adresses, les citations de l'accord et leurs numéros de page."""
+    trad = (trads or {}).get(langue)
+    if langue == "fr" or not trad:
+        return objectifs, mesures, site
+    obj = copy.deepcopy(objectifs)
+    for pays in obj.get("pays", []):
+        pays.update(trad.get("pays", {}).get(pays["code"], {}))
+    for theme in obj["themes"]:
+        theme["nom"] = trad.get("themes", {}).get(theme["id"], theme["nom"])
+    obj["indicateurs"] = [fusion(i, trad.get("indicateurs", {}).get(i["id"], {})) for i in obj["indicateurs"]]
+    mes = copy.deepcopy(mesures)
+    for m in mes["mesures"]:
+        t = dict(trad.get("mesures", {}).get(m["id"], {}))
+        titres = t.pop("sources_titres", None)
+        m.update(t)
+        for source, titre in zip(m.get("sources", []), titres or []):
+            source["titre"] = titre
+    return obj, mes, fusion(site, trad.get("site", {}))
 
 
 # --------------------------------------------------------------------------
@@ -282,23 +342,21 @@ def pct(x: float, dec: int = 1, signed: bool = False) -> str:
 
 
 def pts(x: float, dec: int = 1, signed: bool = False) -> str:
-    return f"{num(x, dec, signed)}{NBSP}{'pt' if abs(round(x, dec)) < 2 else 'pts'}"
+    return f"{num(x, dec, signed)}{NBSP}{tr('unit.pt') if abs(round(x, dec)) < 2 else tr('unit.pts')}"
 
 
 def date_fr(d: dt.date) -> str:
-    return f"{d.day}{'er' if d.day == 1 else ''} {MOIS[d.month - 1]} {d.year}"
+    """Date en toutes lettres dans la langue courante (« 1er janvier 2026 » / « 1 januari 2026 »)."""
+    jour = tr("date.premier") if d.day == 1 else str(d.day)
+    return f"{jour} {i18n.MOIS[i18n.lang()][d.month - 1]} {d.year}"
 
 
 def flag_text(flag: str) -> str:
-    return ", ".join(FLAGS[c] for c in flag if c in FLAGS)
+    return ", ".join(tr(f"flag.{c}") for c in flag if c in FLAGS)
 
 
 def parse_iso(text: str | None) -> dt.date | None:
     return dt.date.fromisoformat(text) if text else None
-
-
-def plural(n: int, singulier: str, pluriel: str | None = None) -> str:
-    return singulier if n <= 1 else (pluriel or singulier + "s")
 
 
 # Formats de valeur : « pct » (en % du PIB ou de la population) ou « nombre » (avec unité).
@@ -331,8 +389,8 @@ def delta(ind: dict, x: float, signed: bool = False) -> str:
 def rate(ind: dict, x: float) -> str:
     f = fmt_of(ind)
     if f["type"] == "nombre":
-        return f"{num(x, 1, True)}{NBSP}{f['unite']}/an"
-    return f"{num(x, 1, True)}{NBSP}pt/an"
+        return f"{num(x, 1, True)}{NBSP}{f['unite']}{tr('unit.par_an')}"
+    return f"{num(x, 1, True)}{NBSP}{tr('unit.pt_an')}"
 
 
 # --------------------------------------------------------------------------
@@ -389,14 +447,19 @@ def derive(ind: dict, entry: dict) -> dict:
 # Statut d'un objectif : règle mécanique, recalculée à chaque mise à jour
 # --------------------------------------------------------------------------
 
-# clé : (libellé, résumé au singulier, résumé au pluriel, famille de couleur)
-STATUTS = {
-    "atteint": ("Atteint", "atteint ou respecté", "atteints ou respectés", "ok"),
-    "dans_les_temps": ("Dans les temps", "dans les temps", "dans les temps", "ok"),
-    "en_retard": ("En retard", "en retard ou dépassé", "en retard ou dépassés", "ko"),
-    "pas_encore": ("Pas encore mesurable", "pas encore mesurable", "pas encore mesurables", "na"),
-    "pas_atteint": ("Pas encore atteint", "pas encore atteint, sans échéance", "pas encore atteints, sans échéance", "na"),
+# clé : famille de couleur (ok = vert, ko = rouge, na = neutre). Les mots viennent de i18n.py.
+FAMILLES = {
+    "atteint": "ok",
+    "dans_les_temps": "ok",
+    "en_retard": "ko",
+    "pas_encore": "na",
+    "pas_atteint": "na",
 }
+
+
+def statut_textes(cle: str) -> tuple[str, str, str, str]:
+    """(libellé, résumé au singulier, résumé au pluriel, famille de couleur) dans la langue courante."""
+    return (tr(f"statut.{cle}.libelle"), tr(f"statut.{cle}.un"), tr(f"statut.{cle}.many"), FAMILLES[cle])
 
 
 def statut(ind: dict, d: dict) -> dict | None:
@@ -419,41 +482,41 @@ def statut(ind: dict, d: dict) -> dict | None:
     kind, annee = obj["type"], obj.get("annee")
 
     def res(cle: str, detail: str, libelle: str | None = None, ecart_ligne: float | None = None) -> dict:
-        out = {"cle": cle, "libelle": libelle or STATUTS[cle][0], "famille": STATUTS[cle][3], "detail": detail}
+        out = {"cle": cle, "libelle": libelle or tr(f"statut.{cle}.libelle"), "famille": FAMILLES[cle], "detail": detail}
         if ecart_ligne is not None:
             out["ecart_ligne"] = ecart_ligne
         return out
 
-    mesure = f"{val(ind, dernier)} en {annee_dernier}"
-    pas_encore = res("pas_encore", f"Aucun chiffre postérieur à {depart} n'est encore publié : rien à comparer.")
+    mesure = tr("statut.d.mesure", valeur=val(ind, dernier), annee=annee_dernier)
+    pas_encore = res("pas_encore", tr("statut.d.pas_encore", depart=depart))
 
     if kind == "plafond_depart":
         if annee_dernier <= depart:
             return pas_encore
         if d["ecart"] <= 0:
-            return res("atteint", f"{mesure} : au niveau de {depart} ({val(ind, depart_valeur)}) ou en dessous.",
-                       libelle="Respecté")
-        return res("en_retard", f"{mesure} : {delta(ind, d['ecart'])} au-dessus du niveau de {depart} "
-                                f"({val(ind, depart_valeur)}).", libelle="Dépassé")
+            return res("atteint", tr("statut.d.respecte", mesure=mesure, depart=depart, valdep=val(ind, depart_valeur)),
+                       libelle=tr("statut.respecte"))
+        return res("en_retard", tr("statut.d.depasse", mesure=mesure, ecart=delta(ind, d["ecart"]), depart=depart,
+                                   valdep=val(ind, depart_valeur)), libelle=tr("statut.depasse"))
 
-    quand = f" d'ici {annee}" if annee else ""
+    quand = tr("statut.d.quand", annee=annee) if annee else ""
     if d["ecart"] <= 0:
-        return res("atteint", f"{mesure} : l'objectif de {val_pretty(ind, obj['valeur'])}{quand} est déjà atteint.")
+        return res("atteint", tr("statut.d.atteint", mesure=mesure, objectif=val_pretty(ind, obj["valeur"]), quand=quand))
     if annee_dernier <= depart:
         return pas_encore
     if not annee:
-        return res("pas_atteint", f"{mesure}. L'accord ne fixe pas d'échéance : {delta(ind, d['ecart'])} à parcourir.")
+        return res("pas_atteint", tr("statut.d.pas_atteint", mesure=mesure, ecart=delta(ind, d["ecart"])))
     if annee_dernier >= annee:
-        return res("en_retard", f"L'échéance ({annee}) est passée : {mesure}, objectif {val_pretty(ind, obj['valeur'])}.")
+        return res("en_retard", tr("statut.d.echeance", annee=annee, mesure=mesure, objectif=val_pretty(ind, obj["valeur"])))
     ligne = depart_valeur + (obj["valeur"] - depart_valeur) * (annee_dernier - depart) / (annee - depart)
     avance = (dernier - ligne) if kind == "seuil_min" else (ligne - dernier)
     avance = round(avance, dec)   # on juge ce que le lecteur voit : pas d'écart « invisible »
-    repere = f"{mesure}, contre {val(ind, ligne)} sur la ligne droite de {depart} à {annee}"
+    repere = tr("statut.d.repere", mesure=mesure, ligne=val(ind, ligne), depart=depart, annee=annee)
     if avance > 0:
-        return res("dans_les_temps", f"{repere} : {delta(ind, avance)} d'avance.", ecart_ligne=avance)
+        return res("dans_les_temps", tr("statut.d.avance", repere=repere, delta=delta(ind, avance)), ecart_ligne=avance)
     if avance == 0:
-        return res("dans_les_temps", f"{mesure} : sur la ligne droite de {depart} à {annee}.", ecart_ligne=0.0)
-    return res("en_retard", f"{repere} : {delta(ind, -avance)} de retard.", ecart_ligne=avance)
+        return res("dans_les_temps", tr("statut.d.sur_ligne", mesure=mesure, depart=depart, annee=annee), ecart_ligne=0.0)
+    return res("en_retard", tr("statut.d.retard", repere=repere, delta=delta(ind, -avance)), ecart_ligne=avance)
 
 
 # --------------------------------------------------------------------------
@@ -465,9 +528,9 @@ def objective_label(ind: dict, derived: dict) -> str | None:
     if not obj:
         return None
     if obj["type"] == "plafond_depart":
-        return f"Niveau de {ind['depart']} : {val(ind, derived['cible'])}"
-    quand = f" en {obj['annee']}" if obj.get("annee") else " (sans échéance)"
-    return f"Objectif : {val_pretty(ind, obj['valeur'])}{quand}"
+        return tr("obj.niveau_depart", depart=ind["depart"], valeur=val(ind, derived["cible"]))
+    quand = tr("obj.en", annee=obj["annee"]) if obj.get("annee") else tr("obj.sans_echeance")
+    return tr("obj.label", valeur=val_pretty(ind, obj["valeur"]), quand=quand)
 
 
 def theme_name(objectifs: dict, theme_id: str) -> str:
@@ -478,12 +541,12 @@ def theme_name(objectifs: dict, theme_id: str) -> str:
 
 
 def render_chart_key(ind: dict, derived: dict) -> str:
-    items = ['<span class="k k-dot"></span>Dernier chiffre']
+    items = [f'<span class="k k-dot"></span>{tr("key.dernier")}']
     if ind.get("depart") and derived["derniere_annee"] > ind["depart"]:
-        items.append(f'<span class="k k-ring"></span>Départ ({ind["depart"]})')
+        items.append(f'<span class="k k-ring"></span>{tr("key.depart", annee=ind["depart"])}')
     obj = ind.get("objectif")
     if obj:
-        name = "Objectif" if obj["type"] != "plafond_depart" else f"Niveau de départ ({ind['depart']})"
+        name = tr("key.objectif") if obj["type"] != "plafond_depart" else tr("key.niveau_depart", annee=ind["depart"])
         items.append(f'<span class="k k-dash"></span>{esc(name)}')
     return '<p class="key">' + " ".join(f"<span>{i}</span>" for i in items) + "</p>"
 
@@ -530,14 +593,11 @@ def render_statut_resume(objectifs: dict, derived: dict) -> str:
         return ""
     total = sum(comptes.values())
     puces = "".join(
-        f'<li class="statut mini st-{STATUTS[cle][3]} s-{cle}">{icone(cle)}<strong>{n}</strong>'
-        f'<span>{esc(STATUTS[cle][1] if n <= 1 else STATUTS[cle][2])}</span></li>'
-        for cle in STATUTS if (n := comptes.get(cle, 0)))
-    return (f'<div class="statut-resume"><p class="lead">{total} {plural(total, "objectif chiffré", "objectifs chiffrés")} '
-            f'comparé{"" if total <= 1 else "s"} à une statistique officielle :</p><ul>{puces}</ul>'
-            '<p class="note">Position du dernier chiffre par rapport à l\'objectif, ou à une ligne droite '
-            'entre 2024 et l\'échéance. C\'est un repère calculé par ce site, pas un verdict ni une prévision : '
-            '<a href="#methode">comment c\'est calculé</a>.</p></div>')
+        f'<li class="statut mini st-{FAMILLES[cle]} s-{cle}">{icone(cle)}<strong>{n}</strong>'
+        f'<span>{esc(statut_textes(cle)[1] if n <= 1 else statut_textes(cle)[2])}</span></li>'
+        for cle in FAMILLES if (n := comptes.get(cle, 0)))
+    return (f'<div class="statut-resume"><p class="lead">{trn("resume.lead", total)}</p><ul>{puces}</ul>'
+            f'<p class="note">{tr("resume.note")}</p></div>')
 
 
 def render_stats(ind: dict, derived: dict) -> str:
@@ -545,23 +605,23 @@ def render_stats(ind: dict, derived: dict) -> str:
     cells = []
     if "variation_depuis_depart" in derived or "reference_valeur" not in derived:
         if "depart_valeur" in derived:
-            cells.append((f"Départ ({ind['depart']})", val(ind, derived["depart_valeur"])))
+            cells.append((tr("stats.depart", annee=ind["depart"]), val(ind, derived["depart_valeur"])))
     else:
-        cells.append((f"Référence ({ind['reference_annee']})", val(ind, derived["reference_valeur"])))
+        cells.append((tr("stats.reference", annee=ind["reference_annee"]), val(ind, derived["reference_valeur"])))
     dernier = val(ind, derived["derniere_valeur"])
     if tone(derived):
         dernier = f'<span class="{tone(derived).strip()}">{dernier}</span>'
-    cells.append((f"Dernier chiffre ({derived['derniere_annee']})", dernier))
+    cells.append((tr("stats.dernier", annee=derived["derniere_annee"]), dernier))
     if obj and obj["type"] in ("seuil_min", "seuil_max"):
         ecart = derived["ecart"]
         if ecart > 0:
-            cells.append(("Reste à parcourir", delta(ind, ecart)))
+            cells.append((tr("stats.reste"), delta(ind, ecart)))
         else:
-            cells.append((f"Objectif · marge {delta(ind, abs(ecart))}", "atteint"))
+            cells.append((tr("stats.marge", delta=delta(ind, abs(ecart))), tr("stats.atteint")))
     elif obj and obj["type"] == "plafond_depart":
-        cells.append(("Écart au niveau de départ", delta(ind, derived["ecart"], signed=True)))
+        cells.append((tr("stats.ecart_depart"), delta(ind, derived["ecart"], signed=True)))
     elif "variation_depuis_depart" in derived:
-        cells.append((f"Variation depuis {ind['depart']}", delta(ind, derived["variation_depuis_depart"], signed=True)))
+        cells.append((tr("stats.variation", depart=ind["depart"]), delta(ind, derived["variation_depuis_depart"], signed=True)))
     body = "".join(f"<div><dt>{esc(k)}</dt><dd>{v}</dd></div>" for k, v in cells)
     return f'<dl class="stats">{body}</dl>'
 
@@ -572,16 +632,10 @@ def render_pace(ind: dict, derived: dict) -> str:
         return ""
     parts = []
     if "rythme_requis" in derived:
-        parts.append(
-            f"Rythme requis à partir de {derived['derniere_annee']} : "
-            f"<strong>{rate(ind, derived['rythme_requis'])}</strong> "
-            f"(moyenne linéaire jusqu'en {obj['annee']})"
-        )
+        parts.append(tr("pace.requis", annee=derived["derniere_annee"],
+                        rate=rate(ind, derived["rythme_requis"]), fin=obj["annee"]))
     if "rythme_observe" in derived:
-        parts.append(
-            f"Rythme observé depuis {ind['depart']} : "
-            f"<strong>{rate(ind, derived['rythme_observe'])}</strong>"
-        )
+        parts.append(tr("pace.observe", depart=ind["depart"], rate=rate(ind, derived["rythme_observe"])))
     return f'<p class="pace">{" · ".join(parts)}</p>' if parts else ""
 
 
@@ -591,8 +645,9 @@ def render_table(ind: dict, entry: dict) -> str:
         remark = flag_text(entry.get("flags", {}).get(year, ""))
         rows.append(f"<tr><th scope=\"row\">{year}</th><td>{val(ind, entry['series'][year])}</td><td>{esc(remark)}</td></tr>")
     return (
-        '<details class="table-view"><summary>Voir les données</summary>'
-        '<div class="table-scroll"><table><thead><tr><th>Année</th><th>Valeur</th><th>Remarque</th></tr></thead>'
+        f'<details class="table-view"><summary>{tr("table.voir")}</summary>'
+        f'<div class="table-scroll"><table><thead><tr><th>{tr("table.annee")}</th><th>{tr("table.valeur")}</th>'
+        f'<th>{tr("table.remarque")}</th></tr></thead>'
         f"<tbody>{''.join(rows)}</tbody></table></div></details>"
     )
 
@@ -631,6 +686,11 @@ def marqueurs(flag: str) -> str:
     return "".join(c for c in flag if c in FLAGS)
 
 
+def classe_pays(pays: dict) -> str:
+    """Classe CSS de la couleur du pays (be, fr, nl, de, ue). Ne dépend pas de la langue du nom court."""
+    return pays.get("classe") or pays["court"].lower()
+
+
 def render_comparaison(ind: dict, pays: list[dict]) -> str:
     """Graphique de comparaison (dessiné par app.js) + légende + tableau + notes.
     Il faut au moins deux séries, dont la Belgique, pour qu'il y ait quelque chose à comparer."""
@@ -641,7 +701,7 @@ def render_comparaison(ind: dict, pays: list[dict]) -> str:
     titre = cfg.get("titre") or ind["sous_titre"]
     noms = ", ".join(p["nom"] for p in pays)
     cle = "".join(
-        f'<span><span class="k k-line c-{esc(p["court"].lower())}{" agrege" if p.get("agrege") else ""}"></span>{esc(p["nom"])}</span>'
+        f'<span><span class="k k-line c-{esc(classe_pays(p))}{" agrege" if p.get("agrege") else ""}"></span>{esc(p["nom"])}</span>'
         for p in pays)
     annees = sorted({y for p in pays for y in p["series"]})
     utilises: set[str] = set()
@@ -659,71 +719,69 @@ def render_comparaison(ind: dict, pays: list[dict]) -> str:
         lignes.append(f'<tr><th scope="row">{y}</th>{"".join(cells)}</tr>')
     entetes = "".join(f"<th>{esc(p['nom'])}</th>" for p in pays)
     tableau = (
-        '<details class="table-view"><summary>Voir les données de comparaison</summary>'
-        '<div class="table-scroll"><table><thead><tr><th>Année</th>' + entetes + "</tr></thead>"
+        f'<details class="table-view"><summary>{tr("cmp.voir")}</summary>'
+        f'<div class="table-scroll"><table><thead><tr><th>{tr("table.annee")}</th>' + entetes + "</tr></thead>"
         f"<tbody>{''.join(lignes)}</tbody></table></div></details>")
     notes = []
     if any(p.get("agrege") for p in pays):
-        notes.append("UE : l'Union européenne à 27 États membres, agrégat calculé par la source.")
+        notes.append(tr("cmp.note_agrege"))
     if len({max(p["series"]) for p in pays}) > 1:
-        notes.append("Tous les pays n'ont pas publié leur dernier chiffre à la même date.")
+        notes.append(tr("cmp.note_dates"))
     if utilises:
-        notes.append(" · ".join(f"{c} : {FLAGS[c]}" for c in FLAGS if c in utilises) + ".")
+        notes.append(" · ".join(f"{c}{tr('sep.colon')}{tr('flag.' + c)}" for c in FLAGS if c in utilises) + ".")
     if cfg.get("note"):
         notes.append(cfg["note"])
     notes_html = f'<p class="cmp-note">{esc(" ".join(notes))}</p>' if notes else ""
     hors_ligne = [p["nom"] for p in pays if p["origine"] != "api"]
     if hors_ligne:
-        origine = (f"Séries récupérées automatiquement ; pour {', '.join(hors_ligne)}, l'API n'a pas répondu "
-                   "à la dernière mise à jour : derniers chiffres valides conservés.")
+        origine = tr("cmp.origine_cache", pays=", ".join(hors_ligne))
     else:
-        origine = "Séries récupérées automatiquement à chaque mise à jour."
+        origine = tr("cmp.origine_ok")
     jeu, jeu_url = source_ref(cfg.get("source") or ind["source"])
     libelle = (cfg.get("source") or ind["source"])["libelle"]
-    aria = (f"Graphique en lignes : {titre} ({noms}). "
-            "Les valeurs figurent dans le tableau « Voir les données de comparaison ».")
+    aria = tr("cmp.aria", titre=titre, noms=noms)
     return f"""
-  <section class="compare" aria-label="Comparaison avec d'autres pays : {esc(titre)}">
-    <h4>Et chez nos voisins ?</h4>
+  <section class="compare" aria-label="{esc(tr("cmp.section_aria", titre=titre))}">
+    <h4>{tr("cmp.titre")}</h4>
     <p class="cmp-sub">{esc(titre)}</p>
     <div class="chart cmp" data-compare="{esc(ind['id'])}" role="group" aria-label="{esc(aria)}"></div>
     <p class="key cmp-key">{cle}</p>
     {tableau}
     {notes_html}
-    <p class="source">Source : {esc(libelle)} (<a href="{esc(jeu_url)}" rel="noopener">{esc(jeu)}</a>). {esc(origine)}</p>
+    <p class="source">{tr("src.label")}{esc(libelle)} (<a href="{esc(jeu_url)}" rel="noopener">{esc(jeu)}</a>). {esc(origine)}</p>
   </section>"""
 
 
 def origin_note(entry: dict, source: dict | None = None) -> str:
     origine = entry["origine"]
     maj = parse_iso(entry.get("maj"))
-    nom = FOURNISSEURS[source_fournisseur(source or {})]
-    maj_txt = f", jeu de données mis à jour par {nom} le {date_fr(maj)}" if maj else ""
+    nom = nom_fournisseur(source_fournisseur(source or {}))
+    maj_txt = tr("orig.maj", nom=nom, date=date_fr(maj)) if maj else ""
     if origine == "api":
-        return f"récupéré automatiquement{maj_txt}"
+        return tr("orig.api", maj=maj_txt)
     recupere = parse_iso(entry.get("recupere"))
-    quand = f" le {date_fr(recupere)}" if recupere else ""
+    quand = tr("orig.quand", date=date_fr(recupere)) if recupere else ""
     if origine == "cache":
-        return f"dernier jeu valide conservé (récupéré{quand}){maj_txt} ; l'API n'a pas répondu à la dernière mise à jour"
-    return f"valeurs initiales relevées{quand}{maj_txt} ; elles seront remplacées automatiquement dès la prochaine mise à jour"
+        return tr("orig.cache", quand=quand, maj=maj_txt)
+    return tr("orig.seed", quand=quand, maj=maj_txt)
 
 
 def chart_aria(ind: dict, entry: dict) -> str:
     years = sorted(entry["series"], key=int)
     first, last = years[0], years[-1]
-    text = (f"Graphique en ligne : {ind['titre']}, de {val(ind, entry['series'][first])} en {first} "
-            f"à {val(ind, entry['series'][last])} en {last}.")
-    return text + " Les valeurs figurent dans le tableau « Voir les données »."
+    text = tr("chart.aria", titre=ind["titre"], debut=val(ind, entry["series"][first]), an0=first,
+              fin=val(ind, entry["series"][last]), an1=last)
+    return text + tr("chart.aria_suite")
 
 
 def render_card(ind: dict, entry: dict, derived: dict, objectifs: dict, pays: list[dict] | None = None) -> str:
     obj = ind.get("objectif")
     head = ""
     if obj:
-        head = (f'<p class="objectif"><span class="tag">Objectif de l\'accord</span> <strong>{esc(obj["libelle"])}</strong>'
-                f' <span class="cite">« {esc(obj["citation"])} » ({esc(obj["page"])})</span></p>')
+        head = (f'<p class="objectif"><span class="tag">{tr("card.objectif")}</span> <strong>{esc(obj["libelle"])}</strong>'
+                f' <span class="cite">{tr("card.cite", citation=esc(obj["citation"]), page=esc(obj["page"]))}</span></p>')
     elif ind.get("note_contexte"):
-        head = f'<p class="objectif"><span class="tag">Contexte</span> {esc(ind["note_contexte"])}</p>'
+        head = f'<p class="objectif"><span class="tag">{tr("card.contexte")}</span> {esc(ind["note_contexte"])}</p>'
     limits = "".join(f"<li>{esc(t)}</li>" for t in ind.get("limites", []))
     limits_html = f'<ul class="limites">{limits}</ul>' if limits else ""
     jeu, jeu_url = source_ref(ind["source"])
@@ -738,7 +796,7 @@ def render_card(ind: dict, entry: dict, derived: dict, objectifs: dict, pays: li
   {render_chart_key(ind, derived)}
   {render_table(ind, entry)}{render_comparaison(ind, pays or [])}
   {limits_html}
-  <p class="source">Source : {esc(ind['source']['libelle'])} (<a href="{esc(jeu_url)}" rel="noopener">{esc(jeu)}</a>) — {esc(origin_note(entry, ind["source"]))}.</p>
+  <p class="source">{tr("src.label")}{esc(ind['source']['libelle'])} (<a href="{esc(jeu_url)}" rel="noopener">{esc(jeu)}</a>) — {esc(origin_note(entry, ind["source"]))}.</p>
 </article>"""
 
 
@@ -762,12 +820,13 @@ def sparkline(entry: dict, width: int = 132, height: int = 34, pad: int = 4) -> 
 def tile_goal(ind: dict, d: dict) -> str:
     obj = ind.get("objectif")
     if not obj:
-        return "Contexte : pas d'objectif chiffré"
+        return tr("tile.contexte")
     if obj["type"] == "plafond_depart":
-        return f"Niveau de {ind['depart']} : {val(ind, d['cible'])} · écart {delta(ind, d['ecart'], signed=True)}"
-    quand = f" en {obj['annee']}" if obj.get("annee") else ""
-    reste = f"reste {delta(ind, d['ecart'])}" if d["ecart"] > 0 else "atteint"
-    return f"Objectif {val_pretty(ind, obj['valeur'])}{quand} · {reste}"
+        return tr("tile.niveau", depart=ind["depart"], valeur=val(ind, d["cible"]),
+                  ecart=delta(ind, d["ecart"], signed=True))
+    quand = tr("obj.en", annee=obj["annee"]) if obj.get("annee") else ""
+    reste = tr("tile.reste", delta=delta(ind, d["ecart"])) if d["ecart"] > 0 else tr("tile.atteint")
+    return tr("tile.goal", valeur=val_pretty(ind, obj["valeur"]), quand=quand, reste=reste)
 
 
 def render_tiles(objectifs: dict, data: dict, derived: dict) -> str:
@@ -787,18 +846,20 @@ def render_tiles(objectifs: dict, data: dict, derived: dict) -> str:
     return "".join(out)
 
 
-# Statuts de l'échéancier : (libellé, sens). L'ordre est celui de la légende.
-STATES = {
-    "constate": ("Constaté", "vérifié sur des sources citées"),
-    "adopte": ("Adopté", "voté, pas encore appliqué"),
-    "en_cours": ("En cours", "mise en œuvre commencée"),
-    "avenir": ("À venir", "échéance pas encore atteinte"),
-    "a_confirmer": ("À confirmer", "échéance passée, pas encore vérifiée"),
-    "carte": ("Suivi par un graphique", "voir les objectifs ci-dessus"),
-    "sans_date": ("Sans échéance", "aucune date dans l'accord"),
-}
-NOTE_A_CONFIRMER = ("L'échéance annoncée est passée. Nous n'avons pas encore pu confirmer "
-                    "si la mesure est en vigueur.")
+# Statuts de l'échéancier, dans l'ordre de la légende. Libellé et sens : clés « state.* » de i18n.py.
+STATES = ("constate", "adopte", "en_cours", "avenir", "a_confirmer", "carte", "sans_date")
+
+
+def state_label(key: str) -> str:
+    return tr(f"state.{key}")
+
+
+def state_sens(key: str) -> str:
+    return tr(f"state.{key}.sens")
+
+
+def note_a_confirmer() -> str:
+    return tr("tl.note_a_confirmer")
 
 
 def mesure_state(m: dict, today: dt.date) -> str:
@@ -813,7 +874,7 @@ def mesure_state(m: dict, today: dt.date) -> str:
 
 
 def render_timeline_item(m: dict, state: str) -> str:
-    label = STATES[state][0]
+    label = state_label(state)
     if state == "carte":
         chip = f'<a class="chip st-{state}" href="#{esc(m["ancre"])}">{esc(label)} ↑</a>'
     else:
@@ -822,15 +883,15 @@ def render_timeline_item(m: dict, state: str) -> str:
     if m.get("resume"):
         extra += f'<p class="resume">{esc(m["resume"])}</p>'
     if state == "a_confirmer":
-        extra += f'<p class="note">{esc(NOTE_A_CONFIRMER)}</p>'
+        extra += f'<p class="note">{esc(note_a_confirmer())}</p>'
     if m.get("sources"):
         links = ", ".join(f'<a href="{esc(s["url"])}" rel="noopener">{esc(s["titre"])}</a>' for s in m["sources"])
-        extra += f'<p class="sources">Sources : {links}</p>'
+        extra += f'<p class="sources">{tr("src.sources", liens=links)}</p>'
     return (
         f'<li class="tl-item st-{state}" id="m-{esc(m["id"])}" data-state="{state}">'
         '<span class="tl-mark" aria-hidden="true"></span>'
-        f'<div class="tl-date"><span class="cap">Échéance annoncée</span>{esc(m["echeance_texte"])}</div>'
-        f'<div class="tl-body"><h4>{esc(m["titre"])} <span class="page">(accord, {esc(m["page"])})</span></h4>'
+        f'<div class="tl-date"><span class="cap">{tr("tl.echeance")}</span>{esc(m["echeance_texte"])}</div>'
+        f'<div class="tl-body"><h4>{esc(m["titre"])} <span class="page">{tr("tl.page", page=esc(m["page"]))}</span></h4>'
         f'<p class="status">{chip}</p>{extra}</div></li>'
     )
 
@@ -858,7 +919,7 @@ def render_timeline(config: dict, today: dt.date) -> tuple[str, dict]:
             groups.append((str(year), []))
         if kind == "today":
             groups[-1][1].append(
-                f'<li class="tl-today"><span class="pill">Aujourd\'hui · {esc(date_fr(today))}</span></li>')
+                f'<li class="tl-today"><span class="pill">{tr("tl.today", date=esc(date_fr(today)))}</span></li>')
         else:
             state = mesure_state(m, today)
             counts[state] += 1
@@ -869,7 +930,7 @@ def render_timeline(config: dict, today: dt.date) -> tuple[str, dict]:
             state = mesure_state(m, today)
             counts[state] += 1
             rows.append(render_timeline_item(m, state))
-        groups.append(("Sans échéance précisée", rows))
+        groups.append((tr("tl.sans_echeance"), rows))
 
     body = "".join(
         f'<section class="tl-group"><h3 class="tl-year">{esc(label)}</h3><ol class="tl-list">{"".join(rows)}</ol></section>'
@@ -880,18 +941,21 @@ def render_timeline(config: dict, today: dt.date) -> tuple[str, dict]:
 def render_filters(counts: dict) -> str:
     chips = "".join(
         f'<button type="button" class="fchip st-{key}" data-filter="{key}" aria-pressed="false" '
-        f'title="{esc(STATES[key][1])}"><span class="tl-mark" aria-hidden="true"></span>'
-        f'{esc(STATES[key][0])} <span class="n">{counts[key]}</span></button>'
+        f'title="{esc(state_sens(key))}"><span class="tl-mark" aria-hidden="true"></span>'
+        f'{esc(state_label(key))} <span class="n">{counts[key]}</span></button>'
         for key in STATES if counts[key])
-    legend = " · ".join(f"<strong>{esc(STATES[k][0])}</strong> : {esc(STATES[k][1])}" for k in STATES if counts[k])
-    return (f'<div class="filters" role="group" aria-label="Filtrer par statut">{chips}</div>'
+    sep = tr("sep.colon")
+    legend = " · ".join(f"<strong>{esc(state_label(k))}</strong>{sep}{esc(state_sens(k))}" for k in STATES if counts[k])
+    return (f'<div class="filters" role="group" aria-label="{esc(tr("filters.aria"))}"'
+            f' data-msg-un="{esc(tr("filters.msg_un"))}" data-msg-n="{esc(tr("filters.msg_n"))}"'
+            f' data-msg-tous="{esc(tr("filters.msg_tous"))}">{chips}</div>'
             f'<p class="legend">{legend}</p>'
-            '<p class="filter-hint js-only">Touchez un statut pour filtrer la liste ; touchez-le à nouveau pour tout réafficher.</p>'
+            f'<p class="filter-hint js-only">{tr("filters.hint")}</p>'
             '<p class="sr-only" id="filter-status" aria-live="polite"></p>')
 
 
 def mesures_resume(total: int, verifie: str) -> str:
-    return f"{total} engagements listés, statuts vérifiés le {verifie}."
+    return tr("mesures.resume", total=total, date=verifie)
 
 
 def render_banner(site: dict) -> str:
@@ -899,33 +963,26 @@ def render_banner(site: dict) -> str:
     if not b:
         return ""
     links = ", ".join(f'<a href="{esc(s["url"])}" rel="noopener">{esc(s["titre"])}</a>' for s in b.get("sources", []))
-    src = f' <span class="src">Sources : {links}.</span>' if links else ""
-    return (f'<aside class="banner" aria-label="Contexte politique"><p><strong>{esc(b["titre"])}</strong> '
+    src = f' <span class="src">{tr("src.sources", liens=links)}.</span>' if links else ""
+    return (f'<aside class="banner" aria-label="{esc(tr("banner.aria"))}"><p><strong>{esc(b["titre"])}</strong> '
             f'{esc(b["texte"])}{src}</p></aside>')
 
 
 def render_methode(site: dict, objectifs: dict) -> str:
+    sep = tr("sep.colon")
     ds = "".join(
-        f'<li>{esc(i["titre"])} : <a href="{esc(source_ref(i["source"])[1])}" rel="noopener">{esc(source_ref(i["source"])[0])}</a>'
+        f'<li>{esc(i["titre"])}{sep}<a href="{esc(source_ref(i["source"])[1])}" rel="noopener">{esc(source_ref(i["source"])[0])}</a>'
         f' — {esc(i["source"]["libelle"])}</li>' for i in objectifs["indicateurs"])
+    cles = ("depart", "pastilles", "rythmes", "verdict", "voisins", "perimetres", "choix", "maj", "echeancier",
+            "texte", "non_suivi", "langue")
+    items = "\n".join(f"  <li>{tr('methode.' + c)}</li>" for c in cles if tr("methode." + c))
+    accord = tr("methode.accord", page=esc(site["accord"]["page_officielle"]), pdf=esc(site["accord"]["pdf"]))
     return f"""
 <ul class="methode">
-  <li><strong>Point de départ.</strong> 2024 est la dernière année complète avant la législature, qui a débuté début 2025.</li>
-  <li><strong>Pastilles « atteint », « dans les temps », « en retard ».</strong> Elles sont recalculées par ce site à chaque mise à jour, avec une règle mécanique. « Atteint » : le dernier chiffre est au niveau de l'objectif ou au-delà. Sinon, on trace une ligne droite entre la valeur de 2024 et l'objectif à son échéance : « dans les temps » si le dernier chiffre est du bon côté de cette ligne, « en retard » s'il ne l'est pas (ou si l'échéance est passée). « Pas encore mesurable » : aucun chiffre postérieur à 2024 n'est publié. Pour les recettes, l'accord fixe un plafond (le niveau de 2024) : « respecté » ou « dépassé ». Cette ligne droite n'est ni une trajectoire officielle ni une prévision : l'effet d'une réforme est rarement linéaire, et un seul chiffre annuel peut être révisé. La couleur n'est jamais seule : chaque pastille porte une icône et un mot.</li>
-  <li><strong>Rythmes requis.</strong> Ce sont des moyennes linéaires calculées par ce site, pas une trajectoire officielle ni une prévision.</li>
-  <li><strong>Un écart n'est pas un verdict.</strong> Ces indicateurs dépendent de la conjoncture, des entités fédérées et de décisions antérieures. Le site ne désigne pas de responsable et ne prédit pas si un objectif sera atteint.</li>
-  <li><strong>Comparaison avec les voisins.</strong> Sous chaque carte, un second graphique met la Belgique en regard de la France, des Pays-Bas, de l'Allemagne et de l'Union européenne (UE à 27, un agrégat calculé par la source), avec le même indicateur et la même source. L'objectif de l'accord ne figure que sur le graphique belge. Les pays n'ont ni les mêmes institutions ni le même périmètre public, et ne publient pas tous leur dernier chiffre à la même date : une différence de niveau n'indique ni une réussite ni un échec. Pour les routes, la comparaison se fait en décès pour 100 000 habitants, alors que l'objectif belge porte sur le nombre de décès. Si l'API ne répond pas pour un pays, le dernier jeu valide est conservé ; à défaut, le pays est absent du graphique.</li>
-  <li><strong>Périmètres.</strong> Quand l'indicateur ne recouvre pas exactement l'objectif (solde public, recettes, investissements, défense), la carte le dit.</li>
-  <li><strong>Choix de lecture.</strong> Quand l'accord ne précise pas une année de référence ou un agrégat, la carte indique le choix retenu et son effet.</li>
-  <li><strong>Mise à jour.</strong> Les séries (Belgique et pays de comparaison) sont récupérées chaque semaine sur l'API d'Eurostat et, pour les dépenses de défense, sur celle de la Banque mondiale. Si une API ne répond pas, le dernier jeu valide est conservé et son origine est indiquée sous chaque graphique.</li>
-  <li><strong>Échéancier.</strong> Chaque statut est vérifié à la main sur des sources citées, à la date indiquée. « Constaté » : la mesure est en vigueur. « Adopté » : votée, pas encore appliquée. « En cours » : mise en œuvre commencée. « À confirmer » : l'échéance annoncée est passée et le contrôle n'a pas encore été fait. Aucune mesure n'est déclarée réalisée sans source.</li>
-  <li><strong>Ce site suit un texte, pas un gouvernement.</strong> Les statistiques se mettent à jour seules. La liste des objectifs et des mesures est tenue à la main à partir de l'accord de coalition du 31 janvier 2025 : elle reste valable quel que soit l'avenir du gouvernement, et un nouvel accord demanderait un nouveau travail de lecture.</li>
-  <li><strong>Ce qui n'est pas suivi.</strong> Les engagements sans statistique officielle gratuite et exploitable (par exemple le rail belge, confidentiel chez Eurostat) apparaissent dans l'échéancier, sans courbe.</li>
+{items}
 </ul>
-<p class="sources-list"><strong>Texte de l'accord :</strong>
-  <a href="{esc(site['accord']['page_officielle'])}" rel="noopener">page officielle</a> ·
-  <a href="{esc(site['accord']['pdf'])}" rel="noopener">PDF utilisé pour les citations</a> (numéros de page imprimés du document).</p>
-<p class="sources-list"><strong>Données :</strong> Eurostat et Banque mondiale (d'après SIPRI pour la défense), réutilisation libre avec mention de la source.</p>
+<p class="sources-list">{accord}</p>
+<p class="sources-list">{tr("methode.donnees")}</p>
 <ul class="sources-list">{ds}</ul>"""
 
 
@@ -933,35 +990,51 @@ def render_footer(site: dict) -> str:
     tools = " · ".join(f'<a href="{esc(t["url"])}" rel="noopener">{esc(t["nom"])}</a>' for t in site.get("autres_outils", []))
     parts = []
     if tools:
-        parts.append(f"<p>Autres outils gratuits : {tools}</p>")
-    support = f' · <a href="{esc(site["ko_fi"])}" rel="noopener">Soutenir le projet</a>' if site.get("ko_fi") else ""
-    parts.append(f"<p>Un outil gratuit de {esc(site['editeur'])}{support}</p>")
+        parts.append(f"<p>{tr('footer.outils', outils=tools)}</p>")
+    support = f' · <a href="{esc(site["ko_fi"])}" rel="noopener">{tr("footer.soutien")}</a>' if site.get("ko_fi") else ""
+    parts.append(f"<p>{tr('footer.editeur', editeur=esc(site['editeur']), soutien=support)}</p>")
     if site.get("goatcounter"):
-        parts.append('<p class="small">Mesure d\'audience anonyme, sans cookie (<a href="https://www.goatcounter.com" rel="noopener">GoatCounter</a>).</p>')
+        parts.append(f'<p class="small">{tr("footer.audience")}</p>')
     return "".join(parts)
 
 
+def render_langue() -> str:
+    """Lien vers la même page dans l'autre langue (adresse relative : marche aussi hors ligne)."""
+    autre = "nl" if i18n.lang() == "fr" else "fr"
+    href = "nl/" if i18n.lang() == "fr" else "../"
+    nom = LANGUE_NOMS[autre]
+    return (f'<a class="lang" href="{href}" hreflang="{autre}" lang="{autre}" title="{esc(nom)}" '
+            f'aria-label="{esc(nom)}"><span aria-hidden="true">{autre.upper()}</span></a>')
+
+
 def render_social(site: dict, apercu_existe: bool | None = None) -> str:
-    """Balises de partage (Facebook, X, LinkedIn, Substack…) : lien canonique et image d'aperçu.
+    """Balises de partage (Facebook, X, LinkedIn, Substack…), lien canonique et versions linguistiques.
 
     Il faut des adresses absolues : sans `url` dans site.json, on n'écrit rien."""
     base = (site.get("url") or "").rstrip("/")
     if not base:
         return ""
+    langue = i18n.lang()
+    adresse = base + chemin_langue(langue)
     titre = f"{site['marque']} — {site['titre']}"
-    description = f"{site['sous_titre']} Indicateurs mis à jour automatiquement, sources et limites indiquées."
-    tags = [
-        f'<link rel="canonical" href="{esc(base)}/">',
+    description = tr("social.description", sous_titre=site["sous_titre"])
+    tags = [f'<link rel="canonical" href="{esc(adresse)}">']
+    tags += [f'<link rel="alternate" hreflang="{l}" href="{esc(base + chemin_langue(l))}">' for l in LANGUES]
+    tags += [
+        f'<link rel="alternate" hreflang="x-default" href="{esc(base + chemin_langue("fr"))}">',
         '<meta property="og:type" content="website">',
         f'<meta property="og:site_name" content="{esc(site["marque"])}">',
-        '<meta property="og:locale" content="fr_BE">',
-        f'<meta property="og:url" content="{esc(base)}/">',
+        f'<meta property="og:locale" content="{tr("social.locale")}">',
     ]
+    tags += [f'<meta property="og:locale:alternate" content="{i18n.text("social.locale", l)}">'
+             for l in LANGUES if l != langue]
+    tags.append(f'<meta property="og:url" content="{esc(adresse)}">')
+    image_path = apercu_path(langue)
     if apercu_existe is None:
-        apercu_existe = APERCU.exists()
+        apercu_existe = image_path.exists()
     if apercu_existe:
-        alt = f"{titre} : trois mini-graphiques (taux d'emploi, solde public, morts sur les routes) avec leur objectif en pointillés."
-        image = f"{base}/{APERCU.name}"
+        alt = tr("social.alt", titre=titre)
+        image = f"{base}/{image_path.name}"
         tags += [
             f'<meta property="og:image" content="{esc(image)}">',
             f'<meta property="og:image:width" content="{APERCU_LARGEUR}">',
@@ -984,9 +1057,9 @@ def js_payload(objectifs: dict, data: dict, derived: dict, comparaisons: dict | 
         if obj:
             d = derived[ind["id"]]
             if obj["type"] == "plafond_depart":
-                chart_obj = {"valeur": d["cible"], "libelle_ecart": "Écart au niveau de départ"}
+                chart_obj = {"valeur": d["cible"], "libelle_ecart": tr("chart.ecart_depart")}
             else:
-                chart_obj = {"valeur": obj["valeur"], "libelle_ecart": "Écart à l'objectif"}
+                chart_obj = {"valeur": obj["valeur"], "libelle_ecart": tr("chart.ecart_objectif")}
             chart_obj["etiquette"] = objective_label(ind, d)
         comparaison = None
         pays = pays_disponibles(objectifs, (comparaisons or {}).get(ind["id"]))
@@ -995,7 +1068,8 @@ def js_payload(objectifs: dict, data: dict, derived: dict, comparaisons: dict | 
             comparaison = {
                 "titre": (ind.get("comparaison") or {}).get("titre") or ind["sous_titre"],
                 "decimales": ci["decimales"], "format": ci["format"],
-                "pays": [{"code": p["code"], "nom": p["nom"], "court": p["court"], "agrege": bool(p.get("agrege")),
+                "pays": [{"code": p["code"], "nom": p["nom"], "court": p["court"], "classe": classe_pays(p),
+                          "agrege": bool(p.get("agrege")),
                           "serie": [[y, v] for y, v in sorted(p["series"].items())]} for p in pays],
             }
         items.append({
@@ -1010,16 +1084,18 @@ def js_payload(objectifs: dict, data: dict, derived: dict, comparaisons: dict | 
             "objectif": chart_obj,
             "aria": chart_aria(ind, entry),
         })
-    return {"indicateurs": items}
+    textes = {"touch": tr("js.touch"), "arrows": tr("js.arrows"), "compare": tr("js.compare"),
+              "pt": tr("unit.pt"), "pts": tr("unit.pts")}
+    return {"t": textes, "indicateurs": items}
 
 
 def render_hero_stats(objectifs: dict, mesures: dict) -> str:
     n_obj = sum(1 for i in objectifs["indicateurs"] if i.get("objectif"))
     n_mes = len(mesures["mesures"])
     items = [
-        (str(n_obj), plural(n_obj, "objectif chiffré suivi", "objectifs chiffrés suivis")),
-        (str(n_mes), plural(n_mes, "engagement listé", "engagements listés")),
-        ("1×/semaine", "mise à jour automatique des données"),
+        (str(n_obj), trn("hero.objectifs", n_obj)),
+        (str(n_mes), trn("hero.engagements", n_mes)),
+        (tr("hero.hebdo"), tr("hero.maj")),
     ]
     return "".join(f"<li><strong>{esc(a)}</strong><span>{esc(b)}</span></li>" for a, b in items)
 
@@ -1035,6 +1111,7 @@ def render_page(objectifs: dict, mesures: dict, site: dict, data: dict, today: d
     payload = json.dumps(js_payload(objectifs, data, derived, comparaisons), ensure_ascii=False).replace("</", "<\\/")
 
     template = (ROOT / "page.html").read_text(encoding="utf-8")
+    template = re.sub(r"%%T:([a-z_.]+)%%", lambda m: tr(m.group(1)), template)   # textes fixes du gabarit
     css = (ROOT / "style.css").read_text(encoding="utf-8")
     js = (ROOT / "app.js").read_text(encoding="utf-8")
     goat = ""
@@ -1042,13 +1119,15 @@ def render_page(objectifs: dict, mesures: dict, site: dict, data: dict, today: d
         goat = (f'<script data-goatcounter="https://{esc(site["goatcounter"])}.goatcounter.com/count" '
                 'async src="//gc.zgo.at/count.js"></script>')
     replacements = {
+        "%%LANG%%": i18n.lang(),
         "%%BRAND%%": esc(site["marque"]),
         "%%TITLE%%": esc(site["titre"]),
         "%%SUBTITLE%%": esc(site["sous_titre"]),
-        "%%DESCRIPTION%%": esc(f"{site['sous_titre']} Indicateurs mis à jour automatiquement, sources et limites indiquées."),
+        "%%DESCRIPTION%%": esc(tr("social.description", sous_titre=site["sous_titre"])),
         "%%SOCIAL%%": render_social(site),
+        "%%LANGSWITCH%%": render_langue(),
         "%%HERO_STATS%%": render_hero_stats(objectifs, mesures),
-        "%%MAJ%%": date_fr(today),
+        "%%MAJ%%": tr("page.maj", date=date_fr(today)),
         "%%STATUT_RESUME%%": render_statut_resume(objectifs, derived),
         "%%TILES%%": render_tiles(objectifs, data, derived),
         "%%CARDS_MAIN%%": cards,
@@ -1096,13 +1175,24 @@ def main(argv=None) -> int:
         objectifs, objectifs["depuis"], data, cache, today, offline=args.offline,
         fetch=lambda source, depuis: fetch_live(source, depuis, timeout=15, retries=2))
     new_cache["comparaisons"] = cache_comparaisons
-    page, derived = render_page(objectifs, mesures, site, data, today, comparaisons)
+    trads = {langue: load_json(ROOT / f"traduction_{langue}.json") for langue in LANGUES if langue != "fr"}
 
     out = ROOT / args.out
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "index.html").write_text(page, encoding="utf-8")
-    if APERCU.exists():
-        shutil.copyfile(APERCU, out / APERCU.name)
+    derived = None
+    try:
+        for langue in LANGUES:
+            i18n.set_lang(langue)
+            obj_l, mes_l, site_l = localiser(objectifs, mesures, site, langue, trads)
+            page, derive_l = render_page(obj_l, mes_l, site_l, data, today, comparaisons)
+            dossier = out if langue == "fr" else out / langue
+            dossier.mkdir(parents=True, exist_ok=True)
+            (dossier / "index.html").write_text(page, encoding="utf-8")
+            if apercu_path(langue).exists():
+                shutil.copyfile(apercu_path(langue), out / apercu_path(langue).name)
+            if langue == "fr":
+                derived = derive_l   # data.json reste en français
+    finally:
+        i18n.set_lang("fr")
     public = {
         "genere_le": today.isoformat(),
         "indicateurs": {

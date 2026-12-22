@@ -1,5 +1,6 @@
 import datetime as dt
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -7,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import build  # noqa: E402
+import i18n  # noqa: E402
 
 
 def jsonstat(index, values, status=None, extra_dims=None):
@@ -85,9 +87,10 @@ class Formatting(unittest.TestCase):
         self.assertEqual(build.rate(nombre, -24.5), "\u221224,5\u00a0décès/an")
 
     def test_plural(self):
-        self.assertEqual(build.plural(1, "adopté"), "adopté")
-        self.assertEqual(build.plural(2, "adopté"), "adoptés")
-        self.assertEqual(build.plural(0, "adopté"), "adopté")
+        from i18n import trn
+        self.assertEqual(trn("hero.engagements", 1), "engagement listé")
+        self.assertEqual(trn("hero.engagements", 2), "engagements listés")
+        self.assertEqual(trn("hero.engagements", 0), "engagement listé")
 
 
 IND_EMPLOI = {"id": "emploi", "decimales": 1, "depart": 2024,
@@ -224,7 +227,8 @@ class Statut(unittest.TestCase):
         self.assertEqual((avant["cle"], apres["cle"]), ("en_retard", "dans_les_temps"))
 
     def test_chaque_statut_a_une_icone_et_un_libelle(self):
-        for cle, (libelle, singulier, pluriel, famille) in build.STATUTS.items():
+        for cle in build.FAMILLES:
+            libelle, singulier, pluriel, famille = build.statut_textes(cle)
             self.assertIn(cle, build.ICONES)
             self.assertIn(famille, ("ok", "ko", "na"))
             self.assertTrue(libelle and singulier and pluriel)
@@ -539,7 +543,7 @@ class Rendering(unittest.TestCase):
         cfg = {"mesures": [self._mesure("x", "2025-12-31"), self._mesure("y", "2025-12-31", statut="constate",
                sources=[{"titre": "S", "url": "https://example.org"}])]}
         html, _ = build.render_timeline(cfg, dt.date(2026, 12, 20))
-        self.assertEqual(html.count(build.esc(build.NOTE_A_CONFIRMER)), 1)   # seulement pour la mesure non vérifiée
+        self.assertEqual(html.count(build.esc(build.note_a_confirmer())), 1)   # seulement pour la mesure non vérifiée
         self.assertIn('data-state="constate"', html)
 
     def test_filters_show_only_used_states_with_counts(self):
@@ -859,6 +863,224 @@ class FullBuild(unittest.TestCase):
         self.assertEqual(by_id["emploi"]["objectif"]["libelle_ecart"], "Écart à l'objectif")
         self.assertIsNone(by_id["dette"]["objectif"])
         self.assertEqual(by_id["emploi"]["serie"][-1][:2], [2025, 72.8])
+
+
+class Traduction(unittest.TestCase):
+    """Catalogue de l'interface (i18n.py) et traduction du contenu (traduction_nl.json)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.obj = build.load_json(ROOT / "objectifs.json")
+        cls.mes = build.load_json(ROOT / "mesures.json")
+        cls.site = build.load_json(ROOT / "site.json")
+        cls.nl = build.load_json(ROOT / "traduction_nl.json")
+
+    def tearDown(self):
+        i18n.set_lang("fr")
+
+    def test_chaque_cle_existe_dans_les_deux_langues_avec_les_memes_parametres(self):
+        import string
+        champs = lambda t: sorted(n for _, n, _, _ in string.Formatter().parse(t) if n)  # noqa: E731
+        for cle, textes in i18n.UI.items():
+            self.assertEqual(set(textes), set(i18n.LANGS), cle)
+            self.assertEqual(champs(textes["fr"]), champs(textes["nl"]), cle)
+            if cle != "methode.langue":   # seule entrée vide en français : la note sur la langue des sources
+                self.assertTrue(textes["fr"].strip() and textes["nl"].strip(), cle)
+
+    def test_les_cles_utilisees_par_le_code_existent(self):
+        import re
+        code = (ROOT / "build.py").read_text(encoding="utf-8") + (ROOT / "page.html").read_text(encoding="utf-8")
+        directes = re.findall(r"\btr\(\s*[\"\']([a-z_.]+)[\"\']", code) + re.findall(r"%%T:([a-z_.]+)%%", code)
+        for cle in directes:
+            if not cle.endswith("."):   # « flag. » + lettre : clés construites, vérifiées plus bas
+                self.assertIn(cle, i18n.UI)
+        for cle in re.findall(r"\btrn\(\s*[\"\']([a-z_.]+)[\"\']", code):
+            self.assertIn(cle + ".one", i18n.UI)
+            self.assertIn(cle + ".other", i18n.UI)
+        for cle in build.FAMILLES:
+            for suffixe in ("libelle", "un", "many"):
+                self.assertIn(f"statut.{cle}.{suffixe}", i18n.UI)
+        for cle in build.STATES:
+            self.assertIn(f"state.{cle}", i18n.UI)
+            self.assertIn(f"state.{cle}.sens", i18n.UI)
+        for cle in build.FLAGS:
+            self.assertIn(f"flag.{cle}", i18n.UI)
+        for cle in build.FOURNISSEURS:
+            self.assertIn(f"fournisseur.{cle}", i18n.UI)
+
+    def test_mois_complets(self):
+        for langue in i18n.LANGS:
+            self.assertEqual(len(i18n.MOIS[langue]), 12)
+
+    def test_traduction_des_indicateurs_complete(self):
+        t = self.nl["indicateurs"]
+        self.assertEqual(set(t), {i["id"] for i in self.obj["indicateurs"]})
+        for ind in self.obj["indicateurs"]:
+            n = t[ind["id"]]
+            for cle in ("titre", "sous_titre"):
+                self.assertTrue(n.get(cle), (ind["id"], cle))
+            self.assertTrue(n["source"]["libelle"], ind["id"])
+            self.assertEqual(len(n["limites"]), len(ind["limites"]), ind["id"])
+            if ind.get("objectif"):
+                self.assertTrue(n["objectif"]["libelle"], ind["id"])
+            if ind.get("note_contexte"):
+                self.assertTrue(n["note_contexte"], ind["id"])
+            if ind.get("format"):
+                self.assertTrue(n["format"]["unite"], ind["id"])
+            cmp_fr, cmp_nl = ind.get("comparaison") or {}, n.get("comparaison") or {}
+            for cle in ("titre", "note"):
+                self.assertEqual(bool(cmp_fr.get(cle)), bool(cmp_nl.get(cle)), (ind["id"], cle))
+            if cmp_fr.get("format"):
+                self.assertTrue(cmp_nl["format"]["unite"], ind["id"])
+            if cmp_fr.get("source"):
+                self.assertTrue(cmp_nl["source"]["libelle"], ind["id"])
+
+    def test_traduction_ne_contient_que_des_cles_connues(self):
+        autorises = {"titre", "sous_titre", "source", "objectif", "limites", "format", "note_contexte", "comparaison"}
+        for cle, n in self.nl["indicateurs"].items():
+            self.assertLessEqual(set(n), autorises, cle)
+            self.assertLessEqual(set(n.get("objectif", {})), {"libelle"}, cle)
+            self.assertLessEqual(set(n.get("source", {})), {"libelle"}, cle)
+            self.assertLessEqual(set(n.get("format", {})), {"unite"}, cle)
+            self.assertLessEqual(set(n.get("comparaison", {})), {"titre", "note", "format", "source"}, cle)
+
+    def test_traduction_des_mesures_complete(self):
+        t = self.nl["mesures"]
+        self.assertEqual(set(t), {m["id"] for m in self.mes["mesures"]})
+        for m in self.mes["mesures"]:
+            n = t[m["id"]]
+            self.assertTrue(n["titre"] and n["echeance_texte"], m["id"])
+            self.assertEqual(bool(m.get("resume")), bool(n.get("resume")), m["id"])
+            if "sources_titres" in n:   # facultatif : les noms de médias gardent leur nom d'origine
+                self.assertEqual(len(n["sources_titres"]), len(m.get("sources", [])), m["id"])
+            self.assertLessEqual(set(n), {"titre", "echeance_texte", "resume", "sources_titres"}, m["id"])
+
+    def test_traduction_des_pays_themes_et_site(self):
+        self.assertEqual(set(self.nl["pays"]), {p["code"] for p in self.obj["pays"]})
+        for p in self.nl["pays"].values():
+            self.assertTrue(p["nom"] and p["court"])
+        self.assertEqual(set(self.nl["themes"]), {t["id"] for t in self.obj["themes"]})
+        self.assertTrue(self.nl["site"]["titre"] and self.nl["site"]["sous_titre"])
+        self.assertTrue(self.nl["site"]["bandeau"]["titre"] and self.nl["site"]["bandeau"]["texte"])
+
+    def test_chaque_pays_a_une_classe_de_couleur(self):
+        for p in self.obj["pays"]:
+            self.assertEqual(build.classe_pays(p), p["classe"])
+        self.assertEqual(len({p["classe"] for p in self.obj["pays"]}), len(self.obj["pays"]))
+
+    def test_localiser_francais_inchange_et_neerlandais_sans_effet_de_bord(self):
+        avant = json.dumps([self.obj, self.mes, self.site], sort_keys=True)
+        o, m, s = build.localiser(self.obj, self.mes, self.site, "fr", {"nl": self.nl})
+        self.assertIs(o, self.obj)
+        o, m, s = build.localiser(self.obj, self.mes, self.site, "nl", {"nl": self.nl})
+        self.assertEqual(json.dumps([self.obj, self.mes, self.site], sort_keys=True), avant)
+        self.assertEqual(o["themes"][0]["nom"], "Werkgelegenheid")
+        ind = {i["id"]: i for i in o["indicateurs"]}
+        self.assertEqual(ind["routes"]["format"]["unite"], "doden")
+        self.assertEqual(ind["routes"]["source"]["params"]["unit"], "NR")           # le reste est conservé
+        self.assertEqual(ind["emploi"]["objectif"]["citation"], "atteindre 80 % d'ici à 2029")   # citation : version française
+        self.assertEqual(ind["emploi"]["objectif"]["valeur"], 80)
+        self.assertEqual(ind["routes"]["comparaison"]["source"]["params"]["unit"], "RT")
+        self.assertEqual({p["code"]: p["court"] for p in o["pays"]}["EU27_2020"], "EU")
+        mes = {x["id"]: x for x in m["mesures"]}
+        self.assertEqual(mes["plus-values"]["sources"][1]["titre"], "FOD Financiën")
+        self.assertEqual(mes["plus-values"]["sources"][1]["url"], self.mes["mesures"][0]["sources"][1]["url"])
+        self.assertEqual(s["url"], self.site["url"])
+        self.assertEqual(s["bandeau"]["sources"], self.site["bandeau"]["sources"])
+
+    def test_fusion(self):
+        base = {"a": {"x": 1, "y": 2}, "l": [1, 2], "n": None}
+        self.assertEqual(build.fusion(base, {"a": {"y": 3}, "l": [9], "n": {"k": 1}}),
+                         {"a": {"x": 1, "y": 3}, "l": [9], "n": {"k": 1}})
+        self.assertEqual(base["a"]["y"], 2)
+
+    def test_formats_neerlandais(self):
+        i18n.set_lang("nl")
+        self.assertEqual(build.date_fr(dt.date(2026, 1, 1)), "1 januari 2026")
+        self.assertEqual(build.date_fr(dt.date(2026, 12, 19)), "19 december 2026")
+        pct = {"decimales": 1}
+        nombre = {"decimales": 0, "format": {"type": "nombre", "unite": "doden"}}
+        self.assertEqual(build.pts(1.0), "1,0\u00a0ppt")
+        self.assertEqual(build.pts(2.5), "2,5\u00a0ppt")
+        self.assertEqual(build.rate(pct, 1.8), "+1,8\u00a0ppt/jaar")
+        self.assertEqual(build.rate(nombre, -24.5), "\u221224,5\u00a0doden/jaar")
+        self.assertEqual(build.mesures_resume(24, "20 december 2026"),
+                         "24 verbintenissen opgelijst, statussen gecontroleerd op 20 december 2026.")
+        i18n.set_lang("fr")
+        self.assertEqual(build.date_fr(dt.date(2026, 1, 1)), "1er janvier 2026")
+
+    def test_statut_en_neerlandais(self):
+        i18n.set_lang("nl")
+        o, _, _ = build.localiser(self.obj, self.mes, self.site, "nl", {"nl": self.nl})
+        emploi = next(i for i in o["indicateurs"] if i["id"] == "emploi")
+        d = build.derive(emploi, {"series": {"2024": 72.3, "2025": 72.8}})
+        self.assertEqual(d["statut"]["libelle"], "Achter op schema")
+        self.assertIn("1,0\u00a0ppt achterstand", d["statut"]["detail"])
+        self.assertEqual(d["statut"]["famille"], "ko")   # la couleur ne dépend pas de la langue
+        self.assertEqual(build.render_statut_resume(o, {"emploi": d} | {i["id"]: {} for i in o["indicateurs"] if i["id"] != "emploi"}).count("<li"), 1)
+
+    def test_les_pages_des_deux_langues(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            serie = {"series": {"2024": 75.0, "2025": 75.4}, "flags": {}, "maj": "2026-12-10", "recupere": "2026-12-21"}
+            cache_path = Path(tmp) / "cache.json"
+            cache_path.write_text(json.dumps({"indicateurs": {}, "comparaisons": {"emploi": {
+                "FR": serie, "NL": serie, "EU27_2020": serie}}}), encoding="utf-8")
+            rc = build.main(["--offline", "--today", "2026-12-21", "--out", tmp, "--cache", str(cache_path)])
+            self.assertEqual(rc, 0)
+            fr = (Path(tmp) / "index.html").read_text(encoding="utf-8")
+            nl = (Path(tmp) / "nl" / "index.html").read_text(encoding="utf-8")
+            data = json.loads((Path(tmp) / "data.json").read_text(encoding="utf-8"))
+            self.assertTrue((Path(tmp) / "apercu-nl.png").exists() == build.apercu_path("nl").exists())
+        self.assertEqual(i18n.lang(), "fr")   # main remet le français
+        for page in (fr, nl):
+            self.assertNotIn("%%", page)
+            for l in ("fr", "nl"):
+                self.assertIn(f'<link rel="alternate" hreflang="{l}"', page)
+            self.assertIn('hreflang="x-default" href="https://govmonitor.netlify.app/"', page)
+        self.assertIn('<html lang="fr">', fr)
+        self.assertIn('<html lang="nl">', nl)
+        self.assertIn('<link rel="canonical" href="https://govmonitor.netlify.app/">', fr)
+        self.assertIn('<link rel="canonical" href="https://govmonitor.netlify.app/nl/">', nl)
+        self.assertIn('href="nl/" hreflang="nl"', fr)       # adresses relatives : la bascule marche aussi hors ligne
+        self.assertIn('href="../" hreflang="fr"', nl)
+        self.assertIn('og:locale" content="nl_BE"', nl)
+        self.assertIn('og:locale:alternate" content="fr_BE"', nl)
+        # le néerlandais est complet : titre, statuts, unités, échéancier, méthode
+        for attendu in ("Het Arizona-akkoord getoetst aan de cijfers", "Achter op schema", "1,0\u00a0ppt achterstand",
+                        "Verkeersdoden", "doden/jaar", "Tijdlijn van de verbintenissen", "Vandaag · 21 december 2026",
+                        "Methode en beperkingen", "En bij onze buren?", "Frankrijk", "Europese Unie", "Vergelijkingsgegevens bekijken",
+                        "Franse versie, p. 15",
+                        'lang="fr">« atteindre 80 % d\'ici à 2029 »', "tegen 2029", "Bronnen: ", 'data-msg-n=" verbintenissen weergegeven"',
+                        "Taal van de bronnen", "databrowser/view/lfsa_ergan/default/table?lang=en"):
+            self.assertIn(attendu.replace("\u00a0", "\u00a0"), nl.replace("&#x27;", "'").replace("&quot;", '"'))
+        visible = re.sub(r"<(script|style)\b.*?</\1>", "", nl, flags=re.S)   # les commentaires du CSS et du JS restent français
+        for francais in ("Méthode et limites", "Échéancier", "Et chez nos voisins", "Dernier chiffre", "Voir les données",
+                         "Sans échéance", "Objectif de l'accord", "Mise à jour"):
+            self.assertNotIn(francais, visible)
+        self.assertIn("Échéancier des engagements", fr)
+        self.assertIn("Et chez nos voisins ?", fr)
+        self.assertIn("table?lang=fr", fr)
+        # les deux pages partagent les mêmes séries ; data.json reste en français
+        def charge(page):
+            raw = page.split('id="data">', 1)[1].split("</script>", 1)[0]
+            return json.loads(raw)
+        pf, pn = charge(fr), charge(nl)
+        self.assertEqual([[pt[:2] for pt in i["serie"]] for i in pf["indicateurs"]],
+                         [[pt[:2] for pt in i["serie"]] for i in pn["indicateurs"]])   # seules les remarques changent de langue
+        self.assertIn("reeksbreuk", json.dumps(pn, ensure_ascii=False))
+        self.assertEqual({i["id"]: i["objectif"]["valeur"] for i in pf["indicateurs"] if i["objectif"]},
+                         {i["id"]: i["objectif"]["valeur"] for i in pn["indicateurs"] if i["objectif"]})
+        self.assertEqual(pn["t"]["pts"], "ppt")
+        self.assertEqual(pf["t"]["pts"], "pts")
+        by_id = {i["id"]: i for i in pn["indicateurs"]}
+        self.assertEqual(by_id["routes"]["format"]["unite"], "doden")
+        self.assertEqual(by_id["emploi"]["objectif"]["libelle_ecart"], "Afwijking van de doelstelling")
+        pays = {p["code"]: p for p in by_id["emploi"]["comparaison"]["pays"]}
+        self.assertEqual(pays["EU27_2020"]["court"], "EU")
+        self.assertEqual(pays["EU27_2020"]["classe"], "ue")   # la classe CSS ne dépend pas du nom court
+        self.assertIn("c-ue agrege", nl)
+        self.assertEqual(data["indicateurs"]["emploi"]["calculs"]["statut"]["libelle"], "En retard")
 
 
 if __name__ == "__main__":

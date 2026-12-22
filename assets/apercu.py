@@ -6,6 +6,7 @@ objectifs de l'accord, qui ne changent pas, sont indiqués.
 
 Usage (nécessite Playwright et Chrome) :
     python assets/apercu.py [--data site/data.json] [--chrome /usr/bin/google-chrome]
+    python assets/apercu.py --lang nl        # écrit assets/apercu-nl.png (version néerlandaise)
 """
 from __future__ import annotations
 
@@ -18,12 +19,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 W, H = 1200, 630
 
-# (id de l'indicateur, titre, objectif en toutes lettres, valeur de l'objectif)
-TUILES = [
-    ("emploi", "Taux d'emploi", "Objectif : 80 % en 2029", 80),
-    ("deficit", "Solde public", "Objectif : −3 % en 2030", -3),
-    ("routes", "Morts sur les routes", "Objectif : 323 décès en 2030", 323),
-]
+# (id de l'indicateur, titre, objectif en toutes lettres, valeur de l'objectif), par langue
+TUILES = {
+    "fr": [
+        ("emploi", "Taux d'emploi", "Objectif : 80 % en 2029", 80),
+        ("deficit", "Solde public", "Objectif : −3 % en 2030", -3),
+        ("routes", "Morts sur les routes", "Objectif : 323 décès en 2030", 323),
+    ],
+    "nl": [
+        ("emploi", "Werkgelegenheidsgraad", "Doelstelling: 80 % in 2029", 80),
+        ("deficit", "Overheidssaldo", "Doelstelling: −3 % in 2030", -3),
+        ("routes", "Verkeersdoden", "Doelstelling: 323 doden in 2030", 323),
+    ],
+}
+TEXTES = {
+    "fr": ("L'accord Arizona<br>à l'épreuve des chiffres",
+           "Les objectifs chiffrés de l'accord de coalition fédéral, comparés aux statistiques officielles. Sans verdict."),
+    "nl": ("Het Arizona-akkoord<br>getoetst aan de cijfers",
+           "De cijfermatige doelstellingen van het federale regeerakkoord, vergeleken met officiële statistieken. Zonder oordeel."),
+}
 
 # Palette du site, version sombre (la même que dans style.css)
 PAGE, SURFACE, INK, INK2, GRID = "#0b0b0b", "#191919", "#efefef", "#9c9c9c", "#303030"
@@ -57,9 +71,10 @@ def sparkline(series: dict, cible: float, largeur: int = 304, hauteur: int = 70)
     )
 
 
-def page_html(data: dict) -> str:
+def page_html(data: dict, lang: str = "fr") -> str:
     tuiles = ""
-    for cle, titre, objectif, cible in TUILES:
+    titre_page, sous_titre = TEXTES[lang]
+    for cle, titre, objectif, cible in TUILES[lang]:
         tuiles += (
             '<div class="tuile">'
             f'<div class="t">{html.escape(titre)}</div>'
@@ -67,7 +82,7 @@ def page_html(data: dict) -> str:
             f'{sparkline(data["indicateurs"][cle]["series"], cible)}'
             "</div>"
         )
-    return f"""<!doctype html><html lang="fr"><meta charset="utf-8"><style>
+    return f"""<!doctype html><html lang="{lang}"><meta charset="utf-8"><style>
 *{{box-sizing:border-box;margin:0}}
 body{{width:{W}px;height:{H}px;overflow:hidden;background:{PAGE};color:{INK};
   font:400 30px/1.3 Inter,system-ui,sans-serif;position:relative;
@@ -97,8 +112,8 @@ svg{{display:block}}
   </div>
   <div class="url">govmonitor.netlify.app</div>
 </div>
-<h1>L'accord Arizona<br>à l'épreuve des chiffres</h1>
-<p class="ss">Les objectifs chiffrés de l'accord de coalition fédéral, comparés aux statistiques officielles. Sans verdict.</p>
+<h1>{titre_page}</h1>
+<p class="ss">{html.escape(sous_titre)}</p>
 <div class="tuiles">{tuiles}</div>
 </body></html>"""
 
@@ -107,15 +122,18 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", default=str(ROOT / "site" / "data.json"))
     ap.add_argument("--chrome", default="/usr/bin/google-chrome")
-    ap.add_argument("--out", default=str(ROOT / "assets" / "apercu.png"))
+    ap.add_argument("--lang", default="fr", choices=sorted(TEXTES), help="langue de l'image (défaut : fr)")
+    ap.add_argument("--out", help="fichier PNG (défaut : assets/apercu.png, ou assets/apercu-nl.png)")
     args = ap.parse_args()
+    if not args.out:
+        args.out = str(ROOT / "assets" / ("apercu.png" if args.lang == "fr" else f"apercu-{args.lang}.png"))
 
     from playwright.sync_api import sync_playwright
 
     data = json.loads(Path(args.data).read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / "apercu.html"
-        src.write_text(page_html(data), encoding="utf-8")
+        src.write_text(page_html(data, args.lang), encoding="utf-8")
         with sync_playwright() as p:
             b = p.chromium.launch(executable_path=args.chrome, args=["--no-sandbox"])
             pg = b.new_page(viewport={"width": W, "height": H}, device_scale_factor=1)

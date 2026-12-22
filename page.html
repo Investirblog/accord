@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="%%LANG%%">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,7 +16,7 @@
 <header class="top">
   <div class="wrap">
     <div class="bar">
-      <a class="brand" href="#" aria-label="%%BRAND%%, haut de page">
+      <a class="brand" href="#" aria-label="%%BRAND%%, %%T:page.brand_top%%">
         <svg class="logo" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
           <rect width="32" height="32" rx="8" class="logo-bg"/>
           <rect x="6" y="17" width="5" height="9" rx="1.5" class="lg-1"/>
@@ -25,44 +25,45 @@
         </svg>
         <span>%%BRAND%%</span>
       </a>
-      <nav aria-label="Sections">
-        <a href="#objectifs">Objectifs</a>
-        <a href="#echeancier">Échéancier</a>
-        <a href="#methode">Méthode</a>
+      <nav aria-label="%%T:page.nav_aria%%">
+        <a href="#objectifs">%%T:page.nav_objectifs%%</a>
+        <a href="#echeancier">%%T:page.nav_echeancier%%</a>
+        <a href="#methode">%%T:page.nav_methode%%</a>
+        %%LANGSWITCH%%
       </nav>
     </div>
-    <p class="kicker">Belgique · accord de coalition fédéral du 31 janvier 2025</p>
+    <p class="kicker">%%T:page.kicker%%</p>
     <h1>%%TITLE%%</h1>
     <p class="lede">%%SUBTITLE%%</p>
     <ul class="hero-stats">%%HERO_STATS%%</ul>
-    <p class="neutral">Ce site ne juge pas l'action politique. Il met en regard des objectifs écrits dans l'accord et des statistiques officielles, avec leurs sources et leurs limites. Un écart n'est pas un verdict : voir <a href="#methode">Méthode et limites</a>.</p>
+    <p class="neutral">%%T:page.neutral%%</p>
     %%BANNER%%
-    <p class="maj">Dernière mise à jour du site : %%MAJ%%</p>
+    <p class="maj">%%MAJ%%</p>
   </div>
 </header>
 
 <main class="wrap">
   <section aria-labelledby="h-glance">
-    <h2 id="h-glance">En un coup d'œil</h2>
+    <h2 id="h-glance">%%T:page.h_glance%%</h2>
     %%STATUT_RESUME%%
     <div class="tiles">%%TILES%%</div>
   </section>
 
   <section aria-labelledby="h-objectifs" id="objectifs">
-    <h2 id="h-objectifs">Les objectifs chiffrés, un par un</h2>
-    <p class="intro">Ces engagements de l'accord peuvent être comparés à une série statistique publique. Chaque carte donne l'objectif, le point de départ, le dernier chiffre connu et le périmètre de la comparaison. La dette publique, sans objectif chiffré dans l'accord, figure en dernier pour le contexte.</p>
+    <h2 id="h-objectifs">%%T:page.h_objectifs%%</h2>
+    <p class="intro">%%T:page.intro_objectifs%%</p>
     <div class="grid">%%CARDS_MAIN%%</div>
   </section>
 
   <section aria-labelledby="h-echeancier" id="echeancier">
-    <h2 id="h-echeancier">Échéancier des engagements</h2>
-    <p class="intro">Contrairement aux objectifs ci-dessus, ces engagements ne se suivent pas avec une statistique : ce sont des décisions datées, vérifiées une par une sur des sources citées. Le repère « Aujourd'hui » sépare les échéances passées de celles à venir. %%MESURES_RESUME%%</p>
+    <h2 id="h-echeancier">%%T:page.h_echeancier%%</h2>
+    <p class="intro">%%T:page.intro_echeancier%% %%MESURES_RESUME%%</p>
     %%FILTERS%%
     %%MESURES%%
   </section>
 
   <section aria-labelledby="h-methode" id="methode">
-    <h2 id="h-methode">Méthode et limites</h2>
+    <h2 id="h-methode">%%T:page.h_methode%%</h2>
     %%METHODE%%
   </section>
 </main>

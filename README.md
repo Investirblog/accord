@@ -15,20 +15,29 @@ objectifs.json   objectifs, citations de l'accord (avec page), jeux de données 
 mesures.json     échéancier et statuts (à tenir à jour à la main)
 site.json        nom du site, titre, sous-titre, adresse du site (url), liens, éditeur, Ko-fi, GoatCounter (facultatif)
 seed.json        valeurs initiales (relevées à la main le 20/12/2026)
-page.html        gabarit de la page
+page.html        gabarit de la page (les textes fixes sont des clés « %%T:... %%» de i18n.py)
+i18n.py          textes de l'interface en français et en néerlandais (même clé, mêmes {paramètres})
+traduction_nl.json  traduction néerlandaise du contenu : objectifs, mesures, pays, thèmes, titre et bandeau
 style.css        styles
 app.js           graphiques (SVG), survol, toucher, clavier
 build.py         récupère les séries, calcule les écarts, écrit site/index.html
 test_build.py    tests
 netlify.toml     indique à Netlify de publier le dossier site/
-assets/          image d'aperçu des partages sociaux (apercu.png, 1200 × 630) et le script qui la génère
+assets/          images d'aperçu des partages sociaux (apercu.png et apercu-nl.png, 1200 × 630) et le script qui les génère
 ```
 
-Créés automatiquement par le workflow, à ne pas téléverser : le dossier `site/` (la page publiée, avec une copie de l'image d'aperçu) et `cache.json` (dernier jeu de données valide).
+Créés automatiquement par le workflow, à ne pas téléverser : le dossier `site/` (la page française, la page néerlandaise `site/nl/` et les images d'aperçu) et `cache.json` (dernier jeu de données valide).
+
+**Version néerlandaise** (`/nl/`) : chaque build écrit les deux pages. Le français reste la langue de référence.
+- *Textes de l'interface* : `i18n.py`, un dictionnaire `clé → {"fr": …, "nl": …}`. Une clé doit exister dans les deux langues avec les mêmes `{paramètres}` (un test le vérifie, ainsi que l'existence de toutes les clés utilisées par `build.py` et `page.html`). Pour ajouter une langue, ajouter son code dans `LANGS`, ses mois dans `MOIS`, une entrée par clé, puis un fichier `traduction_xx.json`.
+- *Contenu* : `traduction_nl.json` reprend, par identifiant, les textes à traduire de `objectifs.json` (titres, sous-titres, libellés d'objectif, limites, notes, unités), de `mesures.json` (échéance en toutes lettres, titre, résumé, titres des sources) et de `site.json` (titre, sous-titre, bandeau). Ce qui manque retombe sur le français, et un test refuse un fichier incomplet : quand on ajoute un objectif ou une mesure en français, il faut donc aussi sa traduction. Les chiffres, les identifiants, les adresses et les jeux de données ne se traduisent pas.
+- *Citations de l'accord* : le texte néerlandais de l'accord n'a pas été consulté. Les citations restent donc celles de la version française (balise `lang="fr"`, mention « Franse versie ») et les numéros de page renvoient à cette version. Si le texte néerlandais est fourni, il suffira d'ajouter les citations et pages néerlandaises dans `traduction_nl.json` et d'adapter les deux clés `card.cite` et `tl.page`.
+- *Pas de mise à jour manuelle en double* : les séries, les statuts et les couleurs sont calculés une seule fois ; `site/data.json` reste en français.
+- Les deux pages se renvoient l'une à l'autre (sélecteur FR/NL dans l'en-tête, balises `hreflang`) ; `og:image` est `apercu-nl.png` pour le néerlandais (`python assets/apercu.py --lang nl`).
 
 **Mesure d'audience** : `"goatcounter": "govmonitor"` dans `site.json` ajoute le script GoatCounter (anonyme, sans cookie) et une ligne dans le pied de page. Vider la valeur le retire.
 
-**Image d'aperçu** (Facebook, X, LinkedIn, Substack…) : `assets/apercu.png` est copiée dans `site/` à chaque build et déclarée par les balises `og:image` (l'adresse absolue vient de `url` dans `site.json`). Pour la refaire après un changement de titre : `python assets/apercu.py` (Playwright et Chrome requis), puis commit. Les réseaux gardent l'ancienne image en mémoire ; leurs outils de débogage permettent de la rafraîchir.
+**Image d'aperçu** (Facebook, X, LinkedIn, Substack…) : `assets/apercu.png` (et `apercu-nl.png` pour la page néerlandaise) est copiée dans `site/` à chaque build et déclarée par les balises `og:image` (l'adresse absolue vient de `url` dans `site.json`). Pour la refaire après un changement de titre : `python assets/apercu.py` (Playwright et Chrome requis), puis commit. Les réseaux gardent l'ancienne image en mémoire ; leurs outils de débogage permettent de la rafraîchir.
 
 Ordre de repli pour chaque série : **API (Eurostat ou Banque mondiale) → cache.json → seed.json**. L'origine est indiquée sous chaque graphique : un graphique n'affiche jamais des chiffres dont on ne connaît pas la provenance.
 

@@ -1,0 +1,254 @@
+{
+  "_note": "Traduction néerlandaise du contenu éditorial (objectifs, mesures, bandeau). Les textes de l'interface sont dans i18n.py. Les citations de l'accord (objectif.citation) et les numéros de page ne sont pas traduits : le texte néerlandais de l'accord n'a pas été consulté, la page néerlandaise renvoie donc à la version française. Une valeur absente retombe sur le français.",
+  "site": {
+    "titre": "Het Arizona-akkoord getoetst aan de cijfers",
+    "sous_titre": "De cijfermatige doelstellingen van het federale regeerakkoord van januari 2025, vergeleken met officiële statistieken. Zonder oordeel, met bronnen.",
+    "bandeau": {
+      "titre": "Politieke context op 20 december 2026.",
+      "texte": "Op 12 december bood de eerste minister het ontslag van de regering aan de koning aan, die het aanvaardde en de uitvoerende macht belastte met het afhandelen van de lopende zaken. Deze site volgt de tekst van het regeerakkoord van 31 januari 2025, wat er ook volgt: de statistieken blijven zichzelf bijwerken, maar de lijst met doelstellingen en maatregelen wordt met de hand bijgehouden."
+    }
+  },
+  "pays": {
+    "BE": {"nom": "België", "court": "BE"},
+    "FR": {"nom": "Frankrijk", "court": "FR"},
+    "NL": {"nom": "Nederland", "court": "NL"},
+    "DE": {"nom": "Duitsland", "court": "DE"},
+    "EU27_2020": {"nom": "Europese Unie", "court": "EU"}
+  },
+  "themes": {
+    "emploi": "Werkgelegenheid",
+    "finances": "Overheidsfinanciën",
+    "routes": "Verkeersveiligheid",
+    "defense": "Defensie"
+  },
+  "indicateurs": {
+    "emploi": {
+      "titre": "Werkgelegenheidsgraad",
+      "sous_titre": "20-64 jaar, in % van de bevolking",
+      "source": {"libelle": "Eurostat, arbeidskrachtenenquête"},
+      "objectif": {"libelle": "80 % tegen 2029"},
+      "limites": [
+        "Het akkoord vermeldt de leeftijdscategorie niet. Het citeert 72,1 % voor 2023, wat overeenkomt met de Eurostat-reeks voor 20- tot 64-jarigen die hier wordt gebruikt.",
+        "Sommige media spreken van 2030; de tekst van het akkoord vermeldt 2029.",
+        "2025 is het eerste jaar van de regeerperiode: het cijfer weerspiegelt ook eerdere ontwikkelingen."
+      ]
+    },
+    "deficit": {
+      "titre": "Overheidssaldo",
+      "sous_titre": "Overheid, in % van het bbp (een tekort is negatief)",
+      "source": {"libelle": "Eurostat, nationale rekeningen (financieringscapaciteit/-behoefte)"},
+      "objectif": {"libelle": "tekort onder 3 % tegen 2030"},
+      "limites": [
+        "Andere afbakening: het akkoord mikt op ‘entiteit I’, een term die de tekst niet definieert (doorgaans de federale overheid en de sociale zekerheid). Eurostat meet de volledige overheid, inclusief gewesten en gemeenten. De vergelijking is dus indicatief.",
+        "Behalve de drempel van 3 % geeft het akkoord geen becijferd streefsaldo.",
+        "Een tekort wordt als negatieve waarde weergegeven: −5,2 % betekent een tekort van 5,2 % van het bbp."
+      ]
+    },
+    "recettes": {
+      "titre": "Overheidsontvangsten",
+      "sous_titre": "Overheid, totale ontvangsten in % van het bbp",
+      "source": {"libelle": "Eurostat, nationale rekeningen (totale ontvangsten)"},
+      "objectif": {"libelle": "geen hogere belastingdruk"},
+      "limites": [
+        "De tekst vermeldt niet welk aggregaat bedoeld wordt (totale, fiscale, fiscale en parafiscale ontvangsten). We tonen de totale ontvangsten: het is een referentiepunt, geen exacte maat voor de ‘belastingdruk’.",
+        "De verbintenis geldt voor de hele regeerperiode; het gekozen startniveau is dat van 2024.",
+        "De recentste cijfers zijn vaak voorlopig (zie de kolom ‘Opmerking’ in de gegevenstabel) en kunnen worden herzien."
+      ],
+      "comparaison": {
+        "note": "Het niveau van de overheidsontvangsten weerspiegelt de omvang van de openbare diensten en de sociale bescherming die de overheid in elk land financiert: voorzichtig vergelijken."
+      }
+    },
+    "investissement": {
+      "titre": "Overheidsinvesteringen",
+      "sous_titre": "Bruto vaste kapitaalvorming van de overheid, in % van het bbp",
+      "source": {"libelle": "Eurostat, nationale rekeningen (bruto vaste kapitaalvorming)"},
+      "objectif": {"libelle": "jaarlijkse norm van 3 % van het bbp"},
+      "limites": [
+        "De tekst heeft het over ‘Entiteit 1 en Entiteit 2’ zonder ze te definiëren en geeft geen einddatum. Eurostat meet de volledige overheid, inclusief gemeenten: de vergelijking is indicatief.",
+        "De gekozen indicator is de bruto vaste kapitaalvorming (wegen, gebouwen, uitrusting). Investeringssubsidies aan andere actoren zijn er niet in opgenomen.",
+        "De recentste cijfers zijn vaak voorlopig (zie de kolom ‘Opmerking’ in de gegevenstabel) en kunnen worden herzien."
+      ]
+    },
+    "routes": {
+      "titre": "Verkeersdoden",
+      "sous_titre": "Personen gedood bij een verkeersongeval, per jaar",
+      "format": {"unite": "doden"},
+      "source": {"libelle": "Eurostat, indicator voor duurzame ontwikkeling (verkeersdoden)"},
+      "objectif": {"libelle": "het aantal verkeersdoden halveren tegen 2030"},
+      "limites": [
+        "Het akkoord vermeldt het referentiejaar niet. We nemen 2019 (646 doden), het referentiejaar van de Europese doelstelling: het streefcijfer is dus 323. Als de helft van 2024 bedoeld was (470), zou het streefcijfer 235 zijn.",
+        "Het akkoord mikt ook op nul verkeersdoden tegen 2050.",
+        "Eurostat publiceert deze cijfers met ongeveer een jaar vertraging: het laatst bekende cijfer kan ouder zijn dan op de andere kaarten."
+      ],
+      "comparaison": {
+        "titre": "Verkeersdoden per 100.000 inwoners",
+        "format": {"unite": "per 100.000 inw."},
+        "source": {"libelle": "Eurostat, indicator voor duurzame ontwikkeling (verkeersdoden, sterftecijfer)"},
+        "note": "Hier gaat het om het aantal per 100.000 inwoners (en niet om het aantal doden), om landen van verschillende grootte te kunnen vergelijken. De Belgische doelstelling gaat daarentegen over het aantal doden."
+      }
+    },
+    "defense": {
+      "titre": "Defensie-uitgaven",
+      "sous_titre": "Militaire uitgaven, in % van het bbp",
+      "source": {"libelle": "Wereldbank, op basis van het instituut SIPRI (militaire uitgaven)"},
+      "objectif": {"libelle": "2 % van het bbp uiterlijk in 2029"},
+      "limites": [
+        "Definitie van het instituut SIPRI, overgenomen door de Wereldbank. Ze ligt dicht bij die van de NAVO, waarnaar het akkoord verwijst (verbintenissen van de toppen van Madrid, Vilnius en Washington), maar is niet identiek: de door de NAVO gepubliceerde cijfers kunnen verschillen.",
+        "Het akkoord legt ook een volgende trede vast: 2,5 % van het bbp uiterlijk in 2034 (p. 188 van de Franse versie).",
+        "De recentste cijfers kunnen worden herzien."
+      ]
+    },
+    "dette": {
+      "titre": "Overheidsschuld",
+      "sous_titre": "Geconsolideerde bruto-schuld van de overheid, in % van het bbp",
+      "source": {"libelle": "Eurostat, nationale rekeningen (bruto-schuld)"},
+      "note_contexte": "Het akkoord legt geen cijfermatige doelstelling vast voor de schuld. Het citeert projecties van de Nationale Bank bij ongewijzigd beleid (105,7 % in 2024, 130 % in 2038, p. 8 van de Franse versie), die geen doelstellingen zijn.",
+      "limites": [
+        "Het cijfer van Eurostat voor 2024 wijkt af van dat in het akkoord (105,7 %): het ene is een projectie van de Nationale Bank, het andere een waargenomen statistiek die kan worden herzien."
+      ]
+    }
+  },
+  "mesures": {
+    "plus-values": {
+      "echeance_texte": "1 januari 2026 (datum van de wet; het akkoord legt er geen vast)",
+      "titre": "Solidariteitsbijdrage van 10 % op financiële meerwaarden",
+      "resume": "Wet goedgekeurd door het Parlement op 3 april 2026, van toepassing op meerwaarden gerealiseerd sinds 1 januari 2026. De financiële tussenpersonen houden de belasting in vanaf 1 juni 2026.",
+      "sources_titres": ["KPMG", "FOD Financiën", "Securex"]
+    },
+    "chomage": {
+      "echeance_texte": "vanaf 2026 (kalender na het akkoord verduidelijkt)",
+      "titre": "Werkloosheidsuitkeringen beperken in de tijd",
+      "resume": "Geleidelijke uitvoering, in golven. Volgens BX1 vond op 1 april 2026 een golf van uitsluitingen plaats. De volledige kalender loopt verder dan 2026."
+    },
+    "salaire-minimum-2026": {
+      "echeance_texte": "1 april 2026",
+      "titre": "Minimumloon: +35 euro bruto",
+      "resume": "Van kracht: het gewaarborgd minimumloon stijgt tot 2.189,81 euro bruto per maand. Deze stap vloeit ook voort uit een interprofessioneel akkoord van 2021; volgens het kabinet van Werk worden de werkgevers volledig gecompenseerd."
+    },
+    "periode-essai": {
+      "echeance_texte": "uiterlijk 31 december 2025",
+      "titre": "Proefperiode opnieuw ingevoerd (opzegtermijn van één week gedurende zes maanden)",
+      "resume": "Wet gestemd door de Kamer op 21 mei 2026, gepubliceerd in het Belgisch Staatsblad op 15 juni 2026 en van kracht sinds 1 augustus 2026 voor contracten die vanaf die datum beginnen. Het gaat niet om de herinvoering van een proefbeding: de opzegtermijn wordt voor beide partijen teruggebracht tot één week gedurende de eerste zes maanden van het contract."
+    },
+    "droit-de-greve": {
+      "echeance_texte": "uiterlijk 31 december 2025",
+      "titre": "Verduidelijking van het stakingsrecht",
+      "resume": "We vonden geen bevestiging dat hierover een wet is aangenomen. Een wetsvoorstel van de MR over de ‘vrijheid om te werken’ bij staking werd in 2025 besproken in de Kamercommissie; de vakbonden en het Federaal Instituut voor de rechten van de mens brachten adviezen uit.",
+      "sources_titres": ["ABVV", "Federaal Instituut voor de rechten van de mens"]
+    },
+    "index": {
+      "echeance_texte": "31 december 2026",
+      "titre": "Advies van de sociale partners over de berekening van de index"
+    },
+    "retraite-anticipee": {
+      "echeance_texte": "1 januari 2027",
+      "titre": "Vervroegd pensioen: 42 loopbaanjaren, vanaf 60 jaar",
+      "resume": "Voorzien in de pensioenhervorming, door de Kamer goedgekeurd in de nacht van 28 op 29 mei 2026 (meerderheid tegen oppositie). Volgens de Federale Pensioendienst zou de hervorming voor wie nu al met pensioen kan gaan pas vanaf 1 januari 2027 effect kunnen hebben.",
+      "sources_titres": ["RTBF", "BX1", "Federale Pensioendienst"]
+    },
+    "taxe-digitale": {
+      "echeance_texte": "uiterlijk vanaf 2027, bij gebrek aan een internationaal akkoord",
+      "titre": "Digitaks"
+    },
+    "facturation-temps-reel": {
+      "echeance_texte": "vanaf 2028",
+      "titre": "Facturatie in real time (strijd tegen fraude)"
+    },
+    "salaire-minimum-2028": {
+      "echeance_texte": "2028",
+      "titre": "Minimumloon: nieuwe verhogingsstap"
+    },
+    "objectif-emploi": {
+      "echeance_texte": "2029",
+      "titre": "Werkgelegenheidsgraad van 80 %",
+      "resume": "Gevolgd via de indicator hierboven."
+    },
+    "objectif-deficit": {
+      "echeance_texte": "2030",
+      "titre": "Tekort onder 3 % (entiteit I)",
+      "resume": "Gevolgd via de indicator hierboven, met een andere afbakening."
+    },
+    "defense-fonds": {
+      "echeance_texte": "uiterlijk 31 december 2025",
+      "titre": "Defensiefonds: eerste schijf",
+      "resume": "De vennootschap SFPIM Defence werd opgericht bij koninklijk besluit van 28 juli 2025. De Ministerraad bepaalde op 3 april 2026 haar middelen en de over te dragen deelnemingen, en het fonds wordt voorgesteld als gespijsd met bijna 2 miljard euro. We vonden geen openbare bevestiging van de datum van storting van een ‘eerste schijf’.",
+      "sources_titres": ["Ministerraad van 3 april 2026", "La DH", "RTBF"]
+    },
+    "malus-pension": {
+      "echeance_texte": "vanaf 2026 (akkoord); 2027 (wet)",
+      "titre": "Pensioenbonus-malus: 2 % per jaar vervroeging tot 2030, 4 % tot 2040, daarna 5 %",
+      "resume": "Opgenomen in de pensioenhervorming die op 29 mei 2026 werd goedgekeurd. De malus is in 2026 niet van toepassing zoals het akkoord voorzag: de minister van Pensioenen liet weten dat het grootste deel van de maatregelen pas in 2027 in werking zou treden.",
+      "sources_titres": ["RTBF", "BX1 (inwerkingtreding)"]
+    },
+    "commissions-paritaires": {
+      "echeance_texte": "uiterlijk 1 januari 2027",
+      "titre": "Aantal paritaire comités verminderen"
+    },
+    "periodes-assimilees": {
+      "echeance_texte": "vanaf 1 januari 2027",
+      "titre": "Pensioen: gelijkgestelde periodes beperkt tot 40 % van de loopbaan, daarna 20 % in 2031"
+    },
+    "internet-1gb": {
+      "echeance_texte": "2030",
+      "titre": "Internet van meer dan 1 Gb/s voor alle bedrijven"
+    },
+    "quotient-conjugal": {
+      "echeance_texte": "tegen 2029",
+      "titre": "Huwelijksquotiënt gehalveerd voor niet-gepensioneerden"
+    },
+    "pension-complementaire": {
+      "echeance_texte": "tegen 2035",
+      "titre": "Aanvullend pensioen: werkgeversbijdrage van minstens 3 %"
+    },
+    "objectif-routes": {
+      "echeance_texte": "2030",
+      "titre": "Het aantal verkeersdoden halveren",
+      "resume": "Gevolgd via de indicator hierboven (referentiejaar niet vermeld in het akkoord)."
+    },
+    "fret-ferroviaire": {
+      "echeance_texte": "2030",
+      "titre": "Goederenvervoer per spoor: het volume verdubbelen",
+      "resume": "Niet gevolgd op deze site: Eurostat vermeldt de Belgische gegevens over spoorvervoer als vertrouwelijk."
+    },
+    "objectif-investissement": {
+      "echeance_texte": "geen einddatum vermeld",
+      "titre": "Overheidsinvesteringen: jaarlijkse norm van 3 % van het bbp",
+      "resume": "Gevolgd via de indicator hierboven, met een andere afbakening."
+    },
+    "rail-voyageurs": {
+      "echeance_texte": "geen einddatum vermeld",
+      "titre": "Spoor: +30 % reizigers, stiptheid boven 90 %",
+      "resume": "Niet gevolgd op deze site: de cijfers komen van de NMBS en Infrabel, niet van Eurostat."
+    },
+    "nucleaire": {
+      "echeance_texte": "geen einddatum vermeld",
+      "titre": "Kernenergie: aandeel van 4 gigawatt in de elektriciteitsmix",
+      "resume": "De tekst vermeldt geen einddatum en ook niet of het gaat om het behoud van de bestaande capaciteit of om nieuwbouw. Niet gevolgd op deze site."
+    },
+    "objectif-defense": {
+      "echeance_texte": "uiterlijk 2029",
+      "titre": "Defensie-uitgaven: 2 % van het bbp",
+      "resume": "Gevolgd via de indicator hierboven (SIPRI-definitie, via de Wereldbank)."
+    },
+    "defense-2-5": {
+      "echeance_texte": "uiterlijk 2034",
+      "titre": "Defensie-uitgaven: 2,5 % van het bbp",
+      "resume": "Tweede trede van het defensietraject. De grafiek ‘Defensie-uitgaven’ toont alleen de doelstelling van 2 %."
+    },
+    "defense-effectifs": {
+      "echeance_texte": "tegen 2030",
+      "titre": "Defensie: 29.100 medewerkers",
+      "resume": "Nog niet gevolgd op deze site. Het akkoord neemt hier de doelstelling van het STAR-plan over."
+    },
+    "encadrement-10pct": {
+      "echeance_texte": "tegen het einde van de regeerperiode",
+      "titre": "Overheidsdiensten: 10 % minder voltijdse equivalenten in de omkadering",
+      "resume": "Nog niet gevolgd op deze site."
+    },
+    "services-numeriques": {
+      "echeance_texte": "tegen 2030",
+      "titre": "Overheidsdiensten: alle procedures ook digitaal mogelijk",
+      "resume": "Nog niet gevolgd op deze site. Een niet-digitale oplossing blijft gegarandeerd."
+    }
+  }
+}

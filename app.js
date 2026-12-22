@@ -21,7 +21,7 @@
     [].forEach.call(bar.querySelectorAll('.fchip'), function (b) {
       b.setAttribute('aria-pressed', String(b.getAttribute('data-filter') === active));
     });
-    if (status) status.textContent = active ? shown + (shown > 1 ? ' engagements affichés' : ' engagement affiché') : 'Tous les engagements sont affichés';
+    if (status) status.textContent = active ? shown + (shown > 1 ? bar.getAttribute('data-msg-n') : bar.getAttribute('data-msg-un')) : bar.getAttribute('data-msg-tous');
   }
   bar.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('.fchip') : null;
@@ -44,8 +44,9 @@
   } catch (err) {
     return; // les tableaux « Voir les données » restent disponibles
   }
+  var T = payload.t || {};   // textes de la langue de la page (voir i18n.py)
 
-  /* ---------- Formatage français ---------- */
+  /* ---------- Formatage des nombres (virgule décimale, comme en français et en néerlandais) ---------- */
   function fmtNum(x, dec, signed) {
     var r = Number(x.toFixed(dec));
     if (r === 0) r = 0;
@@ -56,7 +57,7 @@
   function fmtPct(x, dec) { return fmtNum(x, dec) + NBSP + '%'; }
   function fmtPts(x, dec, signed) {
     var r = Number(x.toFixed(dec));
-    return fmtNum(x, dec, signed) + NBSP + (Math.abs(r) < 2 ? 'pt' : 'pts');
+    return fmtNum(x, dec, signed) + NBSP + (Math.abs(r) < 2 ? T.pt : T.pts);
   }
   // valeur selon le format de l'indicateur : pourcentage ou nombre avec unité
   function fmtVal(ind, x) {
@@ -155,7 +156,7 @@
 
     var svg = el('svg', {
       viewBox: '0 0 ' + width + ' ' + height, width: width, height: height,
-      role: 'img', tabindex: '0', 'aria-label': ind.aria + ' Flèches gauche et droite pour parcourir les années.'
+      role: 'img', tabindex: '0', 'aria-label': ind.aria + ' ' + T.arrows
     }, host);
 
     // grille et axe des ordonnées
@@ -256,7 +257,7 @@
     var hint = null;
     if (coarse) {
       hint = div('hint on', host);
-      hint.textContent = 'Touchez le graphique pour lire une valeur';
+      hint.textContent = T.touch;
       hint.setAttribute('aria-hidden', 'true');
     }
     var active = -1, timer = null;
@@ -379,7 +380,7 @@
     function cell(x) { return isNum ? fmtNum(x, dec) : fmtPct(x, dec); }
     var narrow = width < 560;                       // codes courts (BE, FR…) quand la place manque
     function nameOf(c) { return narrow ? c.court : c.nom; }
-    function cls(c) { return 'c-' + c.court.toLowerCase() + (c.agrege ? ' agrege' : ''); }
+    function cls(c) { return 'c-' + c.classe + (c.agrege ? ' agrege' : ''); }
 
     var list = cmp.pays, years = [], seen = {}, vals = [];
     list.forEach(function (c) {
@@ -404,7 +405,7 @@
     var svg = el('svg', {
       viewBox: '0 0 ' + width + ' ' + height, width: width, height: height,
       role: 'img', tabindex: '0',
-      'aria-label': 'Comparaison : ' + cmp.titre + '. Flèches gauche et droite pour parcourir les années.'
+      'aria-label': T.compare + cmp.titre + '. ' + T.arrows
     }, host);
 
     var tickDec = scale.step % 1 === 0 ? 0 : 1;
@@ -428,7 +429,7 @@
     });
     order.forEach(function (c) {
       var last = c.serie[c.serie.length - 1];
-      el('circle', { cx: X(last[0]), cy: Y(last[1]), r: c.court === 'BE' ? 4.5 : 3.5, 'class': 'cd ' + cls(c) }, svg);
+      el('circle', { cx: X(last[0]), cy: Y(last[1]), r: c.code === 'BE' ? 4.5 : 3.5, 'class': 'cd ' + cls(c) }, svg);
     });
 
     // étiquettes directes dans la marge de droite, écartées pour ne pas se chevaucher
@@ -454,7 +455,7 @@
       }
       el('line', { x1: lx - 3, x2: lx + 5, y1: l.ty, y2: l.ty, 'class': 'cl ' + cls(l.c) }, svg);
       el('text', { x: lx + 9, y: l.ty + 4, 'text-anchor': 'start',
-        'class': 'end-label' + (l.c.court === 'BE' ? '' : ' plain') }, svg, nameOf(l.c) + ' ' + cell(l.v));
+        'class': 'end-label' + (l.c.code === 'BE' ? '' : ' plain') }, svg, nameOf(l.c) + ' ' + cell(l.v));
     });
 
     // lecture au survol : une seule date, tous les pays
@@ -470,7 +471,7 @@
     var hint = null;
     if (coarse) {
       hint = div('hint on', host);
-      hint.textContent = 'Touchez le graphique pour lire une valeur';
+      hint.textContent = T.touch;
       hint.setAttribute('aria-hidden', 'true');
     }
     var active = -1, timer = null;
@@ -503,7 +504,7 @@
         sw.className = 'k k-line ' + cls(r.c);
         row.appendChild(sw);
         var nm = document.createElement('span');
-        nm.className = 't-name' + (r.c.court === 'BE' ? ' be' : '');
+        nm.className = 't-name' + (r.c.code === 'BE' ? ' be' : '');
         nm.textContent = how === 'band' ? r.c.court : r.c.nom;  // codes courts dans la bande tactile
         row.appendChild(nm);
         var vv = document.createElement('span');

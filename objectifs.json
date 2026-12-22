@@ -5,30 +5,35 @@
       "code": "BE",
       "nom": "Belgique",
       "court": "BE",
+      "classe": "be",
       "wb": "BE"
     },
     {
       "code": "FR",
       "nom": "France",
       "court": "FR",
+      "classe": "fr",
       "wb": "FR"
     },
     {
       "code": "NL",
       "nom": "Pays-Bas",
       "court": "NL",
+      "classe": "nl",
       "wb": "NL"
     },
     {
       "code": "DE",
       "nom": "Allemagne",
       "court": "DE",
+      "classe": "de",
       "wb": "DE"
     },
     {
       "code": "EU27_2020",
       "nom": "Union européenne",
       "court": "UE",
+      "classe": "ue",
       "wb": "EUU",
       "agrege": true
     }
